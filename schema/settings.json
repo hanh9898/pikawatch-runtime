@@ -1,0 +1,1056 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/settings.json",
+  "title": "pikawatch settings",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "engine.name": {
+      "type": "string",
+      "enum": ["pi", "claude-code", "fake"],
+      "description": "Engine adapter to run.",
+      "default": "pi",
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "engine.model": {
+      "type": ["string", "null"],
+      "description": "Model id passed to the engine.",
+      "default": null,
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "engine.thinking": {
+      "type": ["string", "null"],
+      "enum": [null, "off", "minimal", "low", "medium", "high"],
+      "description": "Thinking level passed to the engine.",
+      "default": null,
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "engine.timeout": { "type": "number", "description": "Engine timeout in seconds.", "default": 900, "x-adr": 38, "x-layer": "operator" },
+    "engine.retries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Extra engine runs after an engine error.",
+      "default": 2,
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "engine.args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Extra argv passed to the engine.",
+      "default": [],
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "engine.passEnv": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Environment variable names passed into the engine sandbox.",
+      "default": [],
+      "x-adr": 25,
+      "x-layer": "operator"
+    },
+    "engine.userConfig": {
+      "type": "boolean",
+      "description": "Keep the user's engine config files instead of replacing them from the default branch.",
+      "default": false,
+      "x-adr": 27,
+      "x-layer": "operator"
+    },
+    "engine.breaker": {
+      "type": "object",
+      "description": "Circuit breaker around the engine.",
+      "default": { "max": 3, "cooldownMinutes": 30 },
+      "x-adr": 41,
+      "x-layer": "operator"
+    },
+    "engine.secondEngine": {
+      "type": ["string", "null"],
+      "description": "Second engine adapter used by autonomy gates and refute.",
+      "default": null,
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "sandbox.engineHosts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Extra hosts the engine may reach through the egress proxy.",
+      "default": [],
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "sandbox.commandHosts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Extra hosts verify commands may reach.",
+      "default": [],
+      "x-adr": 29,
+      "x-layer": "operator"
+    },
+    "sandbox.readPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Extra paths the engine may read.",
+      "default": [],
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "webhook.host": {
+      "type": "string",
+      "description": "Webhook server listen host.",
+      "default": "127.0.0.1",
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "webhook.port": {
+      "type": "integer",
+      "description": "Webhook server listen port.",
+      "default": 8787,
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "webhook.maxBodyBytes": {
+      "type": "integer",
+      "description": "Largest accepted webhook body in bytes.",
+      "default": 5242880,
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "webhook.concurrency": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Webhook runs handled at once.",
+      "default": 2,
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "watch.intervalSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Seconds between watch polls.",
+      "default": 60,
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "secretScan.command": {
+      "type": ["string", "null"],
+      "description": "Command that reads the diff on stdin and exits 1 when it finds a secret.",
+      "default": null,
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "review.scope": {
+      "type": "string",
+      "enum": ["head", "sinceLast", "perCommit"],
+      "description": "What diff the review covers.",
+      "default": "head",
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "review.sections": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Review sections sent to the engine.",
+      "default": ["security", "tests", "effort", "ticket"],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "language": {
+      "type": "string",
+      "description": "Language for prompts and fixed strings.",
+      "default": "en",
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "review.commitMessages": {
+      "type": "integer",
+      "description": "Commit messages included in the job.",
+      "default": 50,
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "review.instructions": {
+      "type": "string",
+      "description": "Extra review instructions from the default branch.",
+      "default": "",
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "review.pathInstructions": {
+      "type": "array",
+      "items": { "type": "object" },
+      "description": "Extra instructions per path glob.",
+      "default": [],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "review.waitForCi": {
+      "type": "boolean",
+      "description": "Wait for the head pipeline before reviewing.",
+      "default": false,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "review.refute": {
+      "type": "string",
+      "description": "Refutation pass before publish: none, self, engine:<name>.",
+      "default": "none",
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "review.reproduce": {
+      "type": "string",
+      "enum": ["off", "label", "require"],
+      "description": "Run the test an engine returns for a finding.",
+      "default": "off",
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "review.minConfidence": {
+      "type": ["number", "null"],
+      "description": "Drop findings below this confidence.",
+      "default": null,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "maxDiffLines": {
+      "type": "integer",
+      "description": "Diff line budget sent to the engine.",
+      "default": 5000,
+      "x-adr": 32,
+      "x-layer": "repo"
+    },
+    "largeMr": {
+      "type": "string",
+      "enum": ["partial", "skip"],
+      "description": "What to do with a merge request over the diff budget.",
+      "default": "partial",
+      "x-adr": 32,
+      "x-layer": "repo"
+    },
+    "stale.mode": {
+      "type": "string",
+      "enum": ["rerun", "lineChanged", "both"],
+      "description": "When a bot comment is resolved as stale.",
+      "default": "rerun",
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "summary.sinceLast": {
+      "type": "boolean",
+      "description": "Include fixed, returned and still-open counts in the run summary.",
+      "default": true,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "summary.asThread": {
+      "type": "boolean",
+      "description": "Post the run summary as a resolvable thread where the forge allows it.",
+      "default": false,
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "commands.prefix": {
+      "type": "string",
+      "description": "Prefix for comment commands.",
+      "default": "/pikawatch",
+      "x-adr": 34,
+      "x-layer": "repo"
+    },
+    "commands.callers": {
+      "type": ["string", "array"],
+      "description": "Who may run comment commands: operator, push, anyone, or a list of logins.",
+      "default": "push",
+      "x-adr": 34,
+      "x-layer": "repo"
+    },
+    "commands.cap": {
+      "type": "integer",
+      "description": "Most commands run per merge request.",
+      "default": 20,
+      "x-adr": 34,
+      "x-layer": "repo"
+    },
+    "commands.instructions": {
+      "type": "object",
+      "description": "Extra instructions per command.",
+      "default": {},
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "feedback.threshold": {
+      "type": "integer",
+      "description": "Negative feedback a rule needs before Steward proposes a fix.",
+      "default": 3,
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "feedback.negativeWords": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Words that start a negative reply.",
+      "default": ["sai", "wrong"],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "remind.after": {
+      "type": "string",
+      "description": "How long an open merge request waits before remind comments.",
+      "default": "72h",
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "mutation.command": {
+      "type": ["string", "null"],
+      "description": "Team mutation command; built-in mutants when unset.",
+      "default": null,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "mutation.perLine": {
+      "type": "integer",
+      "description": "Most mutants per changed line.",
+      "default": 1,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "mutation.perMr": {
+      "type": "integer",
+      "description": "Most mutants per merge request.",
+      "default": 10,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "rulesPreview.mrs": {
+      "type": "integer",
+      "description": "Recent merge requests replayed against a rule change.",
+      "default": 10,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "conflicts.hunkDistance": {
+      "type": "integer",
+      "description": "Line distance between hunks to test for conflicts.",
+      "default": 20,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "gate.protectedPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Paths whose open findings fail the gate.",
+      "default": [],
+      "x-adr": 7,
+      "x-layer": "repo"
+    },
+    "gate.minScore": {
+      "type": ["number", "null"],
+      "description": "Lowest model score that keeps the gate green.",
+      "default": null,
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "autonomy.level": {
+      "type": "string",
+      "enum": ["off", "push", "approve", "merge"],
+      "description": "Highest autonomous action allowed.",
+      "default": "off",
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "autonomy.blockSeverity": {
+      "type": "string",
+      "enum": ["info", "minor", "major", "critical", "blocker"],
+      "description": "Open finding severity that blocks autonomy.",
+      "default": "major",
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "autonomy.secondEngine": {
+      "type": "boolean",
+      "description": "Require the second engine gate before autonomous actions.",
+      "default": true,
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "autonomy.sensitivePaths": {
+      "type": "string",
+      "enum": ["block", "crossEngine"],
+      "description": "How autonomy treats risk.sensitivePaths.",
+      "default": "block",
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "autonomy.rules": {
+      "type": "string",
+      "enum": ["human", "gated"],
+      "description": "Whether rule patches may merge under gates.",
+      "default": "human",
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "autonomy.evalSet": {
+      "type": ["string", "null"],
+      "description": "Eval set path used by the gated rules mode.",
+      "default": null,
+      "x-adr": 43,
+      "x-layer": "operator"
+    },
+    "risk.sensitivePaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Path globs flagged as risky; accumulates across config layers.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "labels.allowed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Labels the label verb may add.",
+      "default": [],
+      "x-adr": 36,
+      "x-layer": "operator"
+    },
+    "labels.kinds": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Label families the labels extension suggests.",
+      "default": ["effort", "security", "custom"],
+      "x-adr": 36,
+      "x-layer": "repo"
+    },
+    "report.progress": {
+      "type": "boolean",
+      "description": "Set the run status to pending while a run is in flight.",
+      "default": true,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "report.failure": {
+      "type": "string",
+      "enum": ["comment", "none"],
+      "description": "Post a failure comment when a run fails.",
+      "default": "comment",
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "report.errorDetails": {
+      "type": "boolean",
+      "description": "Include error details in failure comments.",
+      "default": false,
+      "x-adr": 37,
+      "x-layer": "operator"
+    },
+    "identity.account": {
+      "type": ["string", "null"],
+      "enum": [null, "bot", "personal"],
+      "description": "Override the account kind derived from the credential.",
+      "default": null,
+      "x-adr": 12,
+      "x-layer": "operator"
+    },
+    "identity.publish": {
+      "type": ["string", "null"],
+      "enum": [null, "draft", "direct"],
+      "description": "Override draft or direct publishing.",
+      "default": null,
+      "x-adr": 15,
+      "x-layer": "operator"
+    },
+    "identity.marker": {
+      "type": "boolean",
+      "description": "Write and read hidden markers on comments.",
+      "default": true,
+      "x-adr": 4,
+      "x-layer": "operator"
+    },
+    "identity.gitAuthor": {
+      "type": "string",
+      "description": "Git author for commits pikawatch makes.",
+      "default": "",
+      "x-adr": 6,
+      "x-layer": "operator"
+    },
+    "identity.commitTrailers": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Trailers appended to commits pikawatch makes.",
+      "default": [],
+      "x-adr": 6,
+      "x-layer": "operator"
+    },
+    "identity.commentPrefix": {
+      "type": "string",
+      "description": "Text prepended to each posted comment.",
+      "default": "",
+      "x-adr": 6,
+      "x-layer": "operator"
+    },
+    "identity.commentFooter": {
+      "type": "string",
+      "description": "Text appended to each posted comment.",
+      "default": "",
+      "x-adr": 6,
+      "x-layer": "operator"
+    },
+    "secrets.provider": {
+      "type": "string",
+      "enum": ["file", "env", "vault", "aws", "gcp"],
+      "description": "Where mapped secrets are read from.",
+      "default": "file",
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "secrets.map": {
+      "type": "object",
+      "description": "Maps an auth.json key to a secret reference.",
+      "default": {},
+      "x-adr": 38,
+      "x-layer": "operator"
+    },
+    "attest.enabled": {
+      "type": "boolean",
+      "description": "Write an in-toto attestation per review.",
+      "default": false,
+      "x-adr": 41,
+      "x-layer": "operator"
+    },
+    "otel.exporter": {
+      "type": "string",
+      "enum": ["none", "console", "otlp", "prometheus"],
+      "description": "Observability exporter.",
+      "default": "none",
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "otel.includeMrUrl": {
+      "type": "boolean",
+      "description": "Attach the merge request URL to spans.",
+      "default": false,
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "otel.endpoint": {
+      "type": ["string", "null"],
+      "description": "OTLP traces endpoint.",
+      "default": null,
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "notify.channels": {
+      "type": "array",
+      "items": { "type": "object" },
+      "description": "Channels for health and schedule reports.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "context.submodules": {
+      "type": "boolean",
+      "description": "Expand submodule pointer changes into diffs.",
+      "default": false,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "context.repos": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Repositories cloned read-only as context.",
+      "default": [],
+      "x-adr": 37,
+      "x-layer": "operator"
+    },
+    "triage.enabled": {
+      "type": "boolean",
+      "description": "Allow the triage extension and the issue write target.",
+      "default": false,
+      "x-adr": 40,
+      "x-layer": "operator"
+    },
+    "triage.mode": {
+      "type": "string",
+      "enum": ["comment", "label"],
+      "description": "How triage publishes its suggestions.",
+      "default": "comment",
+      "x-adr": 39,
+      "x-layer": "operator"
+    },
+    "tickets.sources": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Ticket sources read for the review.",
+      "default": ["forge"],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "tickets.backlog.host": {
+      "type": ["string", "null"],
+      "description": "Backlog.com host.",
+      "default": null,
+      "x-adr": 39,
+      "x-layer": "operator"
+    },
+    "tickets.backlog.projects": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Backlog project keys.",
+      "default": [],
+      "x-adr": 39,
+      "x-layer": "operator"
+    },
+    "schedules": {
+      "type": "array",
+      "items": { "type": "object" },
+      "description": "Cron entries with a task name (remind, health).",
+      "default": [],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "ignore.titles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Title regexes that skip automatic runs.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.sourceBranches": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Source branch regexes that skip automatic runs.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.targetBranches": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Target branch regexes that skip automatic runs.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.labels": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Labels that skip automatic runs.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.authors": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Authors that skip automatic runs.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.repos": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Repositories skipped.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.paths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Path globs removed from the diff before dispatch.",
+      "default": [],
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "ignore.bots": {
+      "type": "boolean",
+      "description": "Skip merge requests opened by bots.",
+      "default": true,
+      "x-adr": 35,
+      "x-layer": "repo"
+    },
+    "triggers.events": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Automatic trigger events.",
+      "default": ["opened", "reopened", "readyForReview", "push"],
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "triggers.drafts": {
+      "type": "boolean",
+      "description": "Review draft merge requests on automatic events.",
+      "default": false,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "triggers.skipBaseMerge": {
+      "type": "boolean",
+      "description": "Skip pushes that only merge the base branch.",
+      "default": true,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "triggers.skipBotCommits": {
+      "type": "boolean",
+      "description": "Skip pushes whose commits are all by bots.",
+      "default": true,
+      "x-adr": 37,
+      "x-layer": "repo"
+    },
+    "verify.commands": {
+      "type": "array",
+      "items": { "type": "object" },
+      "description": "Verify commands run on the head before review.",
+      "default": [],
+      "x-adr": 29,
+      "x-layer": "repo"
+    },
+    "steward.scope": {
+      "type": "string",
+      "enum": ["own", "assigned", "all"],
+      "description": "Which merge requests Steward runs on.",
+      "default": "own",
+      "x-adr": 11,
+      "x-layer": "repo"
+    },
+    "steward.tasks": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Steward tasks.",
+      "default": ["fix"],
+      "x-adr": 11,
+      "x-layer": "repo"
+    },
+    "steward.sensitivePaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Paths Steward never patches.",
+      "default": [],
+      "x-adr": 11,
+      "x-layer": "repo"
+    },
+    "steward.docsSync.api": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Path globs whose change needs a docs change.",
+      "default": [],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "steward.docsSync.docs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Path globs that count as docs.",
+      "default": ["docs/**", "*.md"],
+      "x-adr": 39,
+      "x-layer": "repo"
+    },
+    "describe.target": {
+      "type": "string",
+      "enum": ["description", "comment"],
+      "description": "Where Describe writes its result.",
+      "default": "description",
+      "x-adr": 33,
+      "x-layer": "repo"
+    },
+    "describe.title": {
+      "type": "string",
+      "enum": ["keep", "suggest"],
+      "description": "Whether Describe suggests a title.",
+      "default": "keep",
+      "x-adr": 33,
+      "x-layer": "repo"
+    },
+    "describe.diagram": {
+      "type": "boolean",
+      "description": "Include a mermaid diagram in the description.",
+      "default": true,
+      "x-adr": 33,
+      "x-layer": "repo"
+    },
+    "describe.walkthrough": {
+      "type": "boolean",
+      "description": "Include a file walkthrough in the description.",
+      "default": true,
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "ask.history": {
+      "type": "string",
+      "enum": ["session", "text", "none"],
+      "description": "How ask remembers earlier questions.",
+      "default": "session",
+      "x-adr": 38,
+      "x-layer": "repo"
+    },
+    "session.export": {
+      "type": ["string", "null"],
+      "enum": [null, "none", "html"],
+      "description": "Engine transcript export.",
+      "default": null,
+      "x-adr": 41,
+      "x-layer": "repo"
+    },
+    "rules.path": {
+      "type": "string",
+      "description": "Path of the repository rules file on the default branch.",
+      "default": "AGENTS.md",
+      "x-adr": 3,
+      "x-layer": "repo"
+    },
+    "tls.caFile": {
+      "type": ["string", "null"],
+      "description": "Custom CA bundle for pikawatch and its sandboxes.",
+      "default": null,
+      "x-adr": 35,
+      "x-layer": "operator"
+    },
+    "orgSettingsRepo": {
+      "type": ["string", "null"],
+      "description": "Repository holding organization settings and rules.",
+      "default": null,
+      "x-adr": 37,
+      "x-layer": "operator"
+    },
+    "extensions": {
+      "type": "array",
+      "items": { "type": "object" },
+      "description": "Operator-installed extension packages.",
+      "default": [],
+      "x-adr": 20,
+      "x-layer": "operator"
+    },
+    "features.commands": {
+      "type": "boolean",
+      "description": "Stage switch for comment commands.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.tickets": {
+      "type": "boolean",
+      "description": "Stage switch for ticket sources.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.sections": {
+      "type": "boolean",
+      "description": "Stage switch for review sections.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.risk": { "type": "boolean", "description": "Stage switch for risk flags.", "default": false, "x-adr": 42, "x-layer": "repo" },
+    "features.summary": {
+      "type": "boolean",
+      "description": "Stage switch for the run summary comment.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.ciEvidence": {
+      "type": "boolean",
+      "description": "Stage switch for CI log and artifact evidence.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.feedback": {
+      "type": "boolean",
+      "description": "Stage switch for real feedback logging.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.transcript": {
+      "type": "boolean",
+      "description": "Stage switch for engine transcripts.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.steward": { "type": "boolean", "description": "Stage switch for Steward.", "default": false, "x-adr": 42, "x-layer": "repo" },
+    "features.describe": {
+      "type": "boolean",
+      "description": "Stage switch for Describe.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.gate": { "type": "boolean", "description": "Stage switch for Gate.", "default": false, "x-adr": 42, "x-layer": "repo" },
+    "features.refute": {
+      "type": "boolean",
+      "description": "Stage switch for refutation.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.sinceLast": {
+      "type": "boolean",
+      "description": "Stage switch for incremental review.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.lineChanged": {
+      "type": "boolean",
+      "description": "Stage switch for resolving on changed lines.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.perCommit": {
+      "type": "boolean",
+      "description": "Stage switch for per-commit review.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.backlog": {
+      "type": "boolean",
+      "description": "Stage switch for the Backlog.com ticket source.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.schedules": {
+      "type": "boolean",
+      "description": "Stage switch for scheduled jobs.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.orgSettings": {
+      "type": "boolean",
+      "description": "Stage switch for organization settings.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.directorySettings": {
+      "type": "boolean",
+      "description": "Stage switch for per-directory settings.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.contextRepos": {
+      "type": "boolean",
+      "description": "Stage switch for extra context repositories.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.secretProviders": {
+      "type": "boolean",
+      "description": "Stage switch for secret providers.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.triage": {
+      "type": "boolean",
+      "description": "Stage switch for issue triage.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.reproduce": {
+      "type": "boolean",
+      "description": "Stage switch for finding reproduction.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.mutation": {
+      "type": "boolean",
+      "description": "Stage switch for mutation testing.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.calibration": {
+      "type": "boolean",
+      "description": "Stage switch for confidence calibration.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.rulesPreview": {
+      "type": "boolean",
+      "description": "Stage switch for rule previews.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.rulesMine": {
+      "type": "boolean",
+      "description": "Stage switch for mining rules from old reviews.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.recurrence": {
+      "type": "boolean",
+      "description": "Stage switch for recurring issue notes.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.conflicts": {
+      "type": "boolean",
+      "description": "Stage switch for cross-merge-request conflict checks.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.attest": {
+      "type": "boolean",
+      "description": "Stage switch for attestations.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.labels": {
+      "type": "boolean",
+      "description": "Stage switch for labels.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.telemetry": {
+      "type": "boolean",
+      "description": "Stage switch for observability and notifications.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    },
+    "features.stewardDocs": {
+      "type": "boolean",
+      "description": "Stage switch for Steward docs and docsSync tasks.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.stewardRules": {
+      "type": "boolean",
+      "description": "Stage switch for Steward rules patches.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "repo"
+    },
+    "features.autonomy": {
+      "type": "boolean",
+      "description": "Stage switch for autonomy.",
+      "default": false,
+      "x-adr": 42,
+      "x-layer": "operator"
+    }
+  }
+}

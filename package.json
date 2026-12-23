@@ -1,0 +1,60 @@
+{
+  "name": "pikawatch",
+  "version": "0.1.0-dev.0",
+  "description": "Self-hosted merge request review runtime: evidence-gated findings, swappable token-free engines.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hanh9898/pikawatch-runtime.git"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "bin": {
+    "pikawatch": "./app/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "bun test",
+    "gen": "bun scripts/gen-reference.ts",
+    "eval": "bun test/eval/run.ts",
+    "e2e": "bun test/e2e/run.ts",
+    "check": "bun run typecheck && bun run lint && bun run test && python3 scripts/check_code.py --root ."
+  },
+  "exports": {
+    "./core": "./core/index.ts",
+    "./schema": "./schema/index.ts",
+    "./ext": "./ext/index.ts",
+    "./adapters": "./adapters/index.ts",
+    "./box": "./box/index.ts"
+  },
+  "files": [
+    "core",
+    "schema",
+    "ext",
+    "adapters",
+    "!adapters/engine/fake",
+    "!adapters/forge/fake.ts",
+    "box",
+    "app",
+    "prompts",
+    "dist"
+  ],
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
+    "@types/bun": "1.4.5",
+    "fast-check": "4.11.1",
+    "typescript": "5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

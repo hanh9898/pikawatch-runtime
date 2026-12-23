@@ -1,0 +1,6 @@
+# Gate files: a pull request that changes them needs the owner's approval
+# (CONTRIBUTING.md, with the ruleset option "Require review from Code Owners").
+/.github/ @hanh9898
+/scripts/ @hanh9898
+/AGENTS.md @hanh9898
+/CLAUDE.md @hanh9898

@@ -1,0 +1,27 @@
+{
+  "verbs": [
+    { "name": "comment", "targets": ["finding", "mr", "thread", "issue"], "adr": 18 },
+    { "name": "resolve", "targets": ["thread", "comment"], "adr": 18 },
+    { "name": "status", "targets": ["commit"], "adr": 7 },
+    { "name": "description", "targets": ["mr"], "adr": 33 },
+    { "name": "label", "targets": ["mr", "issue"], "adr": 36 },
+    { "name": "push", "targets": ["branch"], "adr": 11 },
+    { "name": "approve", "targets": ["mr"], "adr": 43 },
+    { "name": "merge", "targets": ["mr"], "adr": 43 }
+  ],
+  "targets": [
+    { "name": "finding", "adr": 18 },
+    { "name": "mr", "adr": 18 },
+    { "name": "thread", "adr": 34 },
+    { "name": "issue", "adr": 40 }
+  ],
+  "ports": [
+    { "name": "ForgeReader", "adr": 12 },
+    { "name": "ForgeWriter", "adr": 12 },
+    { "name": "StateStore", "adr": 2 },
+    { "name": "Engine", "adr": 12 },
+    { "name": "Trigger", "adr": 12 },
+    { "name": "GitSource", "adr": 12 },
+    { "name": "SecretProvider", "adr": 38 }
+  ]
+}

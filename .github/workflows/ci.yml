@@ -1,0 +1,107 @@
+name: ci
+
+# Required checks: ci (Linux) and ci-macos.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Pick the gate scripts from the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          for pair in "scripts/check_docs.py:check_docs.py" "scripts/check_code.py:check_code.py" ".github/swarm.json:swarm.json"; do
+            src="${pair%%:*}"; dst="${RUNNER_TEMP}/${pair##*:}"
+            if git show "origin/${DEFAULT_BRANCH}:${src}" > "$dst" 2>/dev/null; then
+              echo "Using ${src} from ${DEFAULT_BRANCH}"
+            else
+              cp "$src" "$dst"
+            fi
+          done
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - run: bun run typecheck
+
+      - run: bun run lint
+
+      - name: Install bubblewrap for the Linux sandbox tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - run: bun run test
+
+      - name: Generated reference docs are current
+        run: bun run gen && git diff --exit-code docs/reference
+
+      - name: Docs and code gates
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${BASE_SHA:+--base "$BASE_SHA"}
+          python3 -I "${RUNNER_TEMP}/check_docs.py" --root . --config "${RUNNER_TEMP}/swarm.json"
+
+  ci-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Pick the gate scripts from the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          for pair in "scripts/check_docs.py:check_docs.py" "scripts/check_code.py:check_code.py" ".github/swarm.json:swarm.json"; do
+            src="${pair%%:*}"; dst="${RUNNER_TEMP}/${pair##*:}"
+            if git show "origin/${DEFAULT_BRANCH}:${src}" > "$dst" 2>/dev/null; then
+              echo "Using ${src} from ${DEFAULT_BRANCH}"
+            else
+              cp "$src" "$dst"
+            fi
+          done
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - run: bun run typecheck
+
+      - run: bun run lint
+
+      - run: bun run test
+
+      - name: Generated reference docs are current
+        run: bun run gen && git diff --exit-code docs/reference
+
+      - name: Docs and code gates
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${BASE_SHA:+--base "$BASE_SHA"}
+          python3 -I "${RUNNER_TEMP}/check_docs.py" --root . --config "${RUNNER_TEMP}/swarm.json"
