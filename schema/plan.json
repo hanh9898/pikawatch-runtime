@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/plan.json",
+  "title": "Plan",
+  "type": "object",
+  "required": ["post", "resolve"],
+  "additionalProperties": false,
+  "properties": {
+    "post": { "type": "array", "items": { "$ref": "finding.json" } },
+    "resolve": { "type": "array", "items": { "type": "string" } },
+    "status": {
+      "type": "object",
+      "required": ["state", "text"],
+      "additionalProperties": false,
+      "properties": { "state": { "type": "string", "enum": ["success", "failure"] }, "text": { "type": "string" } }
+    },
+    "replies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["thread", "body"],
+        "additionalProperties": false,
+        "properties": { "thread": { "type": "string" }, "body": { "type": "string" } }
+      }
+    },
+    "description": { "type": "string" }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/engine/refute.json",
+  "title": "Refute result",
+  "type": "object",
+  "required": ["refuted"],
+  "additionalProperties": false,
+  "properties": {
+    "refuted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "reason", "evidence"],
+        "additionalProperties": false,
+        "properties": { "index": { "type": "integer" }, "reason": { "type": "string" }, "evidence": { "type": "string" } }
+      }
+    }
+  }
+}

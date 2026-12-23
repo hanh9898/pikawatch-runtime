@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/job.json",
+  "title": "Job",
+  "type": "object",
+  "required": ["mr", "diff", "commits", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "mr": {
+      "type": "object",
+      "required": ["repo", "mr", "head", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "repo": { "type": "string" },
+        "mr": { "type": "integer" },
+        "head": { "type": "string" },
+        "base": { "type": "string" }
+      }
+    },
+    "diff": { "type": "string" },
+    "commits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sha", "message"],
+        "additionalProperties": false,
+        "properties": { "sha": { "type": "string" }, "message": { "type": "string" } }
+      }
+    },
+    "rules": { "type": "string" },
+    "ciLog": { "type": "string" },
+    "ciArtifacts": { "type": "object", "additionalProperties": { "type": "string" } },
+    "verify": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "exitCode", "output"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string" }, "exitCode": { "type": "integer" }, "output": { "type": "string" } }
+      }
+    }
+  }
+}

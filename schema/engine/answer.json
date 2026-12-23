@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/engine/answer.json",
+  "title": "Answer result",
+  "type": "object",
+  "required": ["answer"],
+  "additionalProperties": false,
+  "properties": { "answer": { "type": "string" } }
+}
