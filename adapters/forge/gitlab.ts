@@ -37,7 +37,8 @@ interface GitLabMr {
 
 interface GitLabNote {
 	id: number;
-	body: string;
+	body?: string;
+	note?: string;
 	author: { id: number; username: string };
 	resolvable?: boolean;
 	resolved?: boolean;
@@ -221,16 +222,17 @@ export class GitLabForge {
 			const resolvedBy = first?.resolved_by?.username;
 			for (const note of discussion.notes) {
 				if (note.author.id !== me) continue;
+				// Discussion notes always carry body.
 				const closedBy = resolved ? (resolvedBy === login && this.identity === "bot" ? "bot" : "human") : undefined;
-				const p = publishedFromMarker(String(note.id), note.body, !resolved, closedBy);
+				const p = publishedFromMarker(String(note.id), note.body ?? note.note ?? "", !resolved, closedBy);
 				if (p) out.push(p);
 			}
 		}
 		const drafts = (await this.request("GET", `/projects/${this.project(ev)}/merge_requests/${ev.mr}/draft_notes`)) as GitLabNote[];
 		for (const note of drafts) {
-			// Draft notes belong to the token account; the API omits the author field.
+			// Draft notes belong to the token account; the API omits the author field and calls the text "note".
 			if (note.author && note.author.id !== me) continue;
-			const p = publishedFromMarker(String(note.id), note.body, true);
+			const p = publishedFromMarker(String(note.id), note.body ?? note.note ?? "", true);
 			if (p) out.push(p);
 		}
 		return out;
@@ -245,7 +247,7 @@ export class GitLabForge {
 					id: String(note.id),
 					thread: discussion.id,
 					author: note.author.username,
-					body: note.body,
+					body: note.body ?? note.note ?? "",
 					createdAt: note.created_at ?? "",
 					url: `${this.apiUrl}/projects/${this.project(ev)}/merge_requests/${ev.mr}#note_${note.id}`,
 					path: note.position?.new_path,
