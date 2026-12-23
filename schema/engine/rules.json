@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/engine/rules.json",
+  "title": "Rules mining result",
+  "type": "object",
+  "required": ["rules"],
+  "additionalProperties": false,
+  "properties": {
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string" },
+          "quote": { "type": "string" },
+          "link": { "type": "string" }
+        }
+      }
+    }
+  }
+}

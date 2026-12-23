@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/engine/triage.json",
+  "title": "Triage result",
+  "type": "object",
+  "required": ["labels"],
+  "additionalProperties": false,
+  "properties": {
+    "labels": { "type": "array", "items": { "type": "string" } },
+    "comment": { "type": "string" }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/patch.json",
+  "title": "Patch",
+  "type": "object",
+  "required": ["patch"],
+  "additionalProperties": false,
+  "properties": { "patch": { "type": "string" }, "session": { "type": "string" } }
+}
