@@ -3,3 +3,4 @@ out/
 *.log
 .env*
 pikawatch-out/
+test/eval/results/run/
