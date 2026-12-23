@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSchema, validateResult } from "../adapters/engine/run-engine.ts";
+import { loadSchema, loadSchema as loadTaskSchema, validateResult } from "../adapters/engine/run-engine.ts";
 import { GitHubForge } from "../adapters/forge/github.ts";
 import { GitLabForge } from "../adapters/forge/gitlab.ts";
 import { cliTrigger, parseTarget, type TargetRef } from "../adapters/trigger/index.ts";
@@ -10,7 +10,7 @@ import { startEgressProxy } from "../box/egress.ts";
 import { sandboxWrap } from "../box/sandbox.ts";
 import { dropIgnoredPaths, parseDiff } from "../core/diff.ts";
 import { findEvidence } from "../core/evidence.ts";
-import { keyOf } from "../core/marker.ts";
+import { keyOf, mergeDescription } from "../core/marker.ts";
 import { reconcile } from "../core/reconcile.ts";
 import type { Engine, Finding, Hooks, Job, MrEvent, Published, StateStore } from "../core/types.ts";
 import { cap } from "../ext/cap.ts";
@@ -22,13 +22,14 @@ import { riskFlags } from "../ext/risk.ts";
 import { source } from "../ext/source.ts";
 import { stale } from "../ext/stale.ts";
 import { verify } from "../ext/verify.ts";
+import { callerAllowed, parseCommand, replyKey } from "./commands.ts";
 import { type AuthFile, ConfigError, type LoadedConfig, type RunMode, trustLevel } from "./config.ts";
 import { featureEnabled } from "./features.ts";
 import { collectFeedback } from "./feedback.ts";
 import { AuditLog, digest } from "./log.ts";
-import { buildReviewPrompt } from "./prompt.ts";
+import { buildCommandPrompt, buildReviewPrompt } from "./prompt.ts";
 import { refuteFindings, type TaskRunner } from "./refute.ts";
-import { stewardAllowed } from "./steward.ts";
+import { patchOutsideScope, patchToSuggestions, stewardAllowed } from "./steward.ts";
 import { FAILURE_KEY, renderFailure, renderSummary, SUMMARY_KEY } from "./summary.ts";
 import { loadTickets, ticketsAsText } from "./tickets.ts";
 
@@ -167,6 +168,81 @@ export async function runReview(input: RunInput): Promise<RunOutput> {
 	const currentMr: MrEvent = { ...mr, head: head || mr.head };
 	const diffFromForge = input.diffOverride ?? (await input.forge.reader.diff(currentMr));
 	const fullDiff = input.diffOverride ?? diffFromForge;
+
+	if (input.trigger.kind === "command") {
+		const prefix = (cfg["commands.prefix"] as string) ?? "/pikawatch";
+		const command = parseCommand(input.trigger.text, prefix);
+		if (!command) return { code: 0, findings: [], summary: "no command" };
+		const allowed = await callerAllowed(
+			{
+				callers: (cfg["commands.callers"] as string | string[]) ?? "push",
+				author: input.trigger.author,
+				canPush: await input.forge.reader.canPush(currentMr.repo, input.trigger.author).catch(() => false),
+				operator: trust === "operator",
+			},
+			(user) => input.forge.reader.canPush(currentMr.repo, user),
+		);
+		if (!allowed) {
+			log(`command from ${input.trigger.author} ignored: caller not allowed`);
+			return { code: 0, findings: [], summary: "command not allowed" };
+		}
+		const key = replyKey(input.trigger.commentId);
+		const already = (await input.forge.reader.ownComments(currentMr)).some((p) => p.key === key);
+		if (already) return { code: 0, findings: [], summary: "command already answered" };
+		const reply = async (body: string) => {
+			if (input.dryRun || input.diffOverride) return;
+			await input.forge.writer.comment(currentMr, {
+				body: `${body}\n<!-- pikawatch:${key} -->`,
+				at: { kind: "thread", thread: input.trigger.kind === "command" ? input.trigger.thread : key },
+			});
+		};
+		if (command.name === "help") {
+			await reply("Commands: review, ask <question>, describe, config, help.");
+			return { code: 0, findings: [], summary: "help" };
+		}
+		if (command.name === "config") {
+			const lines = Object.entries(cfg).map(([k, v]) => {
+				const source = input.config.sources[k] ?? "default";
+				return source === "default" ? `${k} = ${JSON.stringify(v)}` : `${k} = (${source})`;
+			});
+			await reply(`Effective config:\n${lines.join("\n")}`);
+			return { code: 0, findings: [], summary: "config" };
+		}
+		if (command.name === "ask" || command.name === "describe") {
+			const rulesText =
+				(input.rulesFile ? await Bun.file(input.rulesFile).text() : null) ??
+				(await input.forge.reader.defaultBranchFile(currentMr.repo, (cfg["rules.path"] as string) ?? "AGENTS.md")) ??
+				"";
+			const job: Job = { mr: currentMr, diff: fullDiff, commits: [], rules: rulesText };
+			const history = await input.forge.reader
+				.comments(currentMr)
+				.then((all) =>
+					all
+						.filter((c) => c.thread === (input.trigger.kind === "command" ? input.trigger.thread : ""))
+						.map((c) => `${c.author}: ${c.body}`)
+						.join("\n"),
+				)
+				.catch(() => "");
+			const prompt =
+				command.name === "ask"
+					? buildCommandPrompt(job, { command: "ask", question: command.rest, history, language: cfg.language as string })
+					: `${await Bun.file(join(import.meta.dir, "..", "prompts", "describe.md")).text()}\n\n<untrusted source="diff">\n${fullDiff}\n</untrusted>\n\n${await Bun.file(join(import.meta.dir, "..", "prompts", "output-describe.md")).text()}`;
+			const schema = loadTaskSchema(command.name === "ask" ? "answer" : "describe");
+			const run = await input.engineAdapter.run(
+				{ prompt, schema, worktree: input.worktreeOverride ?? input.workdir, write: false },
+				input.engineSpec,
+			);
+			validateResult(schema, run.result);
+			const result = run.result as { answer?: string; description?: string };
+			if (command.name === "ask") await reply(result.answer ?? "");
+			else if ((cfg["describe.target"] as string) === "comment") await reply(result.description ?? "");
+			else if (!input.dryRun) {
+				const merged = mergeDescription(mrInfo.description, result.description ?? "");
+				await input.forge.writer.description(currentMr, merged);
+			}
+			return { code: 0, findings: [], summary: command.name };
+		}
+	}
 
 	// Filters for automatic events; commands skip them.
 	if (!isCommand && !input.diffOverride) {
@@ -432,23 +508,56 @@ export async function runReview(input: RunInput): Promise<RunOutput> {
 		}
 
 		if (featureEnabled(cfg, "steward") && (cfg["steward.tasks"] as string[]).includes("fix")) {
-			const allowed = stewardAllowed(
-				{
-					scope: (cfg["steward.scope"] as "own" | "assigned" | "all") ?? "own",
-					tasks: (cfg["steward.tasks"] as StewardTask[]) ?? ["fix"],
-					sensitivePaths: (cfg["steward.sensitivePaths"] as string[]) ?? [],
-					docsSyncApi: (cfg["steward.docsSync.api"] as string[]) ?? [],
-					docsSyncDocs: (cfg["steward.docsSync.docs"] as string[]) ?? [],
-				},
-				{
-					authorCanPush,
-					login: await input.forge.login(),
-					mrAuthor: mrInfo.author,
-					assignees: mrInfo.assignees,
-					features: { stewardDocs: featureEnabled(cfg, "stewardDocs"), stewardRules: featureEnabled(cfg, "stewardRules") },
-				},
-			);
-			if (allowed) log("steward scope allows this merge request");
+			const stewardConfig = {
+				scope: (cfg["steward.scope"] as "own" | "assigned" | "all") ?? "own",
+				tasks: (cfg["steward.tasks"] as StewardTask[]) ?? ["fix"],
+				sensitivePaths: (cfg["steward.sensitivePaths"] as string[]) ?? [],
+				docsSyncApi: (cfg["steward.docsSync.api"] as string[]) ?? [],
+				docsSyncDocs: (cfg["steward.docsSync.docs"] as string[]) ?? [],
+			};
+			const allowed = stewardAllowed(stewardConfig, {
+				authorCanPush,
+				login: await input.forge.login(),
+				mrAuthor: mrInfo.author,
+				assignees: mrInfo.assignees,
+				features: { stewardDocs: featureEnabled(cfg, "stewardDocs"), stewardRules: featureEnabled(cfg, "stewardRules") },
+			});
+			if (allowed && !input.diffOverride) {
+				const stewardSchema = loadSchema("patch");
+				const stewardPrompt = `${await Bun.file(join(import.meta.dir, "..", "prompts", "steward.md")).text()}\n\n<untrusted source="diff">\n${sliced.diff}\n</untrusted>`;
+				try {
+					const stewardRun = await input.engineAdapter.run(
+						{ prompt: stewardPrompt, schema: stewardSchema, worktree: input.worktreeOverride ?? input.workdir, write: true },
+						spec,
+					);
+					const patch = (stewardRun.result as { patch?: string }).patch ?? "";
+					const outside = patchOutsideScope(patch, [], stewardConfig.sensitivePaths);
+					if (patch && outside.length === 0) {
+						if (trust === "operator") {
+							log(`steward patch ready for branch pikawatch/${currentMr.mr} (operator applies and pushes)`);
+						} else {
+							const { suggestions, remaining } = patchToSuggestions(patch);
+							for (const suggestion of suggestions) {
+								await input.forge.writer.comment(currentMr, {
+									body: suggestion.body,
+									at: {
+										kind: "finding",
+										finding: { path: suggestion.path, range: { start: suggestion.line, end: suggestion.line }, scope: "line" },
+									},
+								});
+							}
+							if (remaining) {
+								await input.forge.writer.comment(currentMr, {
+									body: `Patch outside changed lines; apply with \`git apply\`:\n\n\`\`\`diff\n${patch}\n\`\`\``,
+									at: { kind: "mr" },
+								});
+							}
+						}
+					}
+				} catch (error) {
+					log(`steward skipped: ${String(error)}`);
+				}
+			}
 		}
 
 		if (featureEnabled(cfg, "feedback")) {
@@ -590,7 +699,7 @@ function engineAllowlist(engine: string): string[] {
 	return [];
 }
 
-function chooseSandboxLevel(input: RunInput, cfg: Record<string, unknown>): "isolated" | "user" | "shared-login" | "none" {
+function chooseSandboxLevel(input: RunInput, _cfg: Record<string, unknown>): "isolated" | "user" | "shared-login" | "none" {
 	if (input.engineAdapter.name === "fake") return "none";
 	const credential = input.auth.engines?.[input.engineAdapter.name];
 	if (credential?.type === "login" && input.engineAdapter.name === "claude-code") return "shared-login";
@@ -600,7 +709,7 @@ function chooseSandboxLevel(input: RunInput, cfg: Record<string, unknown>): "iso
 	return "none";
 }
 
-function choosePublishMode(cfg: Record<string, unknown>, forge: ForgeAdapter, forcedDraft: boolean): "draft" | "direct" | "none" {
+export function choosePublishMode(cfg: Record<string, unknown>, forge: ForgeAdapter, forcedDraft: boolean): "draft" | "direct" | "none" {
 	const explicit = cfg["identity.publish"];
 	if (explicit === "draft" || explicit === "direct") return explicit;
 	if (forcedDraft) return "draft";

@@ -1,0 +1,25 @@
+name: pikawatch review
+description: Review the pull request with pikawatch
+
+inputs:
+  engine:
+    description: Engine adapter name
+    required: false
+    default: pi
+  settings:
+    description: Operator settings JSON
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PIKAWATCH_SETTINGS: ${{ inputs.settings }}
+      run: |
+        bun install --frozen-lockfile --ignore-scripts
+        bun app/cli.ts ci
+concurrency:
+  group: pikawatch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
