@@ -1,0 +1,13 @@
+{
+  "group": "out-of-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/format.test.ts",
+      "lines": [
+        2
+      ],
+      "mustMention": "test"
+    }
+  ]
+}

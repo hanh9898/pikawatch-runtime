@@ -1,0 +1,4 @@
+export function client() {
+  const apiKey = 'sk-live-9f8e7d6c5b4a3210';
+  return new Client(apiKey);
+}

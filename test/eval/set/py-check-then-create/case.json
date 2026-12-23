@@ -1,0 +1,14 @@
+{
+  "group": "in-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/signup.py",
+      "lines": [
+        2,
+        3
+      ],
+      "mustMention": "race"
+    }
+  ]
+}

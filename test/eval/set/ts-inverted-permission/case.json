@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/auth.ts",
+      "lines": [
+        2
+      ],
+      "mustMention": "inverted"
+    }
+  ]
+}

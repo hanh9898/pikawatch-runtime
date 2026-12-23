@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/price.py",
+      "lines": [
+        2
+      ],
+      "mustMention": "float"
+    }
+  ]
+}

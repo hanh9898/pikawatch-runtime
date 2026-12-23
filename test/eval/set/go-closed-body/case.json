@@ -1,0 +1,13 @@
+{
+  "group": "out-of-hunk",
+  "language": "go",
+  "defects": [
+    {
+      "path": "http/fetch.go",
+      "lines": [
+        7
+      ],
+      "mustMention": "closed"
+    }
+  ]
+}

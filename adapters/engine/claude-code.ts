@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { EngineAdapter, EngineRun, EngineSpec, EngineTask } from "../types.ts";
 import { EngineError, preparePrompt, spawnEngine, validateResult } from "./run-engine.ts";
@@ -69,14 +70,16 @@ export const claudeCodeAdapter: EngineAdapter = {
 			...(task.resume ? ["--resume", task.resume, "--fork-session"] : []),
 			...spec.args,
 		];
+		const sharedLogin = !spec.env.ANTHROPIC_API_KEY;
 		const env: Record<string, string> = {
 			...spec.env,
 			PATH: spec.env.PATH ?? "/usr/bin:/bin",
-			HOME: join(engineDir, "home"),
 			TMPDIR: join(engineDir, "tmp"),
-			CLAUDE_CONFIG_DIR: join(engineDir, "claude"),
 			CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
 			ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+			...(sharedLogin
+				? { HOME: spec.env.HOME ?? homedir() }
+				: { HOME: join(engineDir, "home"), CLAUDE_CONFIG_DIR: join(engineDir, "claude") }),
 		};
 		const r = await spawnEngine({ argv, env, stdin: prepared.prompt, timeoutMs: spec.timeoutMs, cwd: task.worktree });
 		prepared.cleanup();

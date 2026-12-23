@@ -1,0 +1,13 @@
+{
+  "group": "out-of-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/api.py",
+      "lines": [
+        6
+      ],
+      "mustMention": "KeyError"
+    }
+  ]
+}

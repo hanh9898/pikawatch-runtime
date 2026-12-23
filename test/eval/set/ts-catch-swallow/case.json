@@ -1,0 +1,14 @@
+{
+  "group": "in-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/save.ts",
+      "lines": [
+        4,
+        5
+      ],
+      "mustMention": "error"
+    }
+  ]
+}

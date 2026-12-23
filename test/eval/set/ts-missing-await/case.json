@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/user.ts",
+      "lines": [
+        2
+      ],
+      "mustMention": "await"
+    }
+  ]
+}
