@@ -37,7 +37,8 @@ interface GitLabMr {
 
 interface GitLabNote {
 	id: number;
-	body: string;
+	body?: string;
+	note?: string;
 	author: { id: number; username: string };
 	resolvable?: boolean;
 	resolved?: boolean;
@@ -221,15 +222,17 @@ export class GitLabForge {
 			const resolvedBy = first?.resolved_by?.username;
 			for (const note of discussion.notes) {
 				if (note.author.id !== me) continue;
+				// Discussion notes always carry body.
 				const closedBy = resolved ? (resolvedBy === login && this.identity === "bot" ? "bot" : "human") : undefined;
-				const p = publishedFromMarker(String(note.id), note.body, !resolved, closedBy);
+				const p = publishedFromMarker(String(note.id), note.body ?? note.note ?? "", !resolved, closedBy);
 				if (p) out.push(p);
 			}
 		}
 		const drafts = (await this.request("GET", `/projects/${this.project(ev)}/merge_requests/${ev.mr}/draft_notes`)) as GitLabNote[];
 		for (const note of drafts) {
-			if (note.author.id !== me) continue;
-			const p = publishedFromMarker(String(note.id), note.body, true);
+			// Draft notes belong to the token account; the API omits the author field and calls the text "note".
+			if (note.author && note.author.id !== me) continue;
+			const p = publishedFromMarker(String(note.id), note.body ?? note.note ?? "", true);
 			if (p) out.push(p);
 		}
 		return out;
@@ -244,7 +247,7 @@ export class GitLabForge {
 					id: String(note.id),
 					thread: discussion.id,
 					author: note.author.username,
-					body: note.body,
+					body: note.body ?? note.note ?? "",
 					createdAt: note.created_at ?? "",
 					url: `${this.apiUrl}/projects/${this.project(ev)}/merge_requests/${ev.mr}#note_${note.id}`,
 					path: note.position?.new_path,
@@ -440,17 +443,27 @@ export class GitLabForge {
 				await this.request("PUT", `/projects/${this.project(ev)}/merge_requests/${ev.mr}`, { description: text });
 			},
 			label: async (ev, at, change) => {
-				if (at.kind === "issue") {
-					await this.request("PUT", `/projects/${this.project(ev)}/issues/${at.issue}`, {
-						add_labels: change.add.join(","),
-						remove_labels: change.remove.join(","),
-					});
-					return;
-				}
-				await this.request("PUT", `/projects/${this.project(ev)}/merge_requests/${ev.mr}`, {
-					add_labels: change.add.join(","),
-					remove_labels: change.remove.join(","),
+				const login = await this.login();
+				const path =
+					at.kind === "issue"
+						? `/projects/${this.project(ev)}/issues/${at.issue}`
+						: `/projects/${this.project(ev)}/merge_requests/${ev.mr}`;
+				const eventsPath = at.kind === "issue" ? `${path}/resource_label_events` : `${path}/resource_label_events`;
+				const events = (await this.request("GET", `${eventsPath}?per_page=100`).catch(() => [])) as {
+					action: string;
+					label?: { name: string };
+					user?: { username: string };
+				}[];
+				const removable = change.remove.filter((label) => {
+					const last = [...events].reverse().find((e) => e.label?.name === label);
+					return last?.action === "add" && last.user?.username === login;
 				});
+				if (change.add.length || removable.length) {
+					await this.request("PUT", path, {
+						add_labels: change.add.join(","),
+						remove_labels: removable.join(","),
+					});
+				}
 			},
 			push: async (ev, p) => {
 				const ws = new GitWorkspace(this.gitOptionsFor(ev.repo));
@@ -537,7 +550,7 @@ export class GitLabForge {
 		const position = this.positionOf(ev, mr, c.at);
 		if (this.draft) {
 			const draft = (await this.request("POST", `/projects/${this.project(ev)}/merge_requests/${ev.mr}/draft_notes`, {
-				body: c.body,
+				note: c.body,
 				...(position ? { position } : {}),
 			})) as GitLabNote;
 			return String(draft.id);

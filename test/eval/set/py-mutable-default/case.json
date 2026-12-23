@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/batch.py",
+      "lines": [
+        1
+      ],
+      "mustMention": "mutable default"
+    }
+  ]
+}

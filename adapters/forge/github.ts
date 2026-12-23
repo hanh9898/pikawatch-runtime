@@ -59,6 +59,7 @@ export class GitHubForge {
 	private readonly draft: boolean;
 	private loginCache?: string;
 	private pendingReviewId?: number;
+	private pendingReviewNodeId?: string;
 
 	constructor(options: GitHubOptions) {
 		this.token = options.token;
@@ -488,7 +489,15 @@ export class GitHubForge {
 			label: async (ev, at, change) => {
 				const issue = at.kind === "issue" ? at.issue : ev.mr;
 				if (change.add.length) await this.request("POST", `/repos/${ev.repo}/issues/${issue}/labels`, { labels: change.add });
+				const login = await this.login();
+				const events = (await this.request("GET", `/repos/${ev.repo}/issues/${issue}/events?per_page=100`).catch(() => [])) as {
+					event: string;
+					label?: { name: string };
+					actor?: { login: string };
+				}[];
 				for (const label of change.remove) {
+					const last = [...events].reverse().find((e) => e.event === "labeled" && e.label?.name === label);
+					if (!last || last.actor?.login !== login) continue;
 					await this.request("DELETE", `/repos/${ev.repo}/issues/${issue}/labels/${encodeURIComponent(label)}`);
 				}
 			},
@@ -538,6 +547,7 @@ export class GitHubForge {
 		if (this.pendingReviewId) return this.pendingReviewId;
 		const reviews = (await this.request("GET", `/repos/${ev.repo}/pulls/${ev.mr}/reviews`)) as {
 			id: number;
+			node_id?: string;
 			state: string;
 			user: { login: string };
 		}[];
@@ -545,10 +555,12 @@ export class GitHubForge {
 		const existing = reviews.find((r) => r.state === "PENDING" && r.user.login === login);
 		if (existing) {
 			this.pendingReviewId = existing.id;
+			this.pendingReviewNodeId = existing.node_id;
 			return existing.id;
 		}
-		const created = (await this.request("POST", `/repos/${ev.repo}/pulls/${ev.mr}/reviews`, {})) as { id: number };
+		const created = (await this.request("POST", `/repos/${ev.repo}/pulls/${ev.mr}/reviews`, {})) as { id: number; node_id?: string };
 		this.pendingReviewId = created.id;
+		this.pendingReviewNodeId = created.node_id;
 		return created.id;
 	}
 
@@ -576,17 +588,19 @@ export class GitHubForge {
 				return String(created.id);
 			}
 			const reviewId = await this.ensurePendingReview(ev);
-			const created = (await this.request("POST", `/repos/${ev.repo}/pulls/${ev.mr}/reviews/${reviewId}/comments`, {
-				body: c.body,
-				path: c.at.kind === "finding" ? c.at.finding.path : undefined,
-			}).catch(async () => {
-				const graphql = await this.graphql<{ addPullRequestReviewThread: { thread: { comments: { nodes: { databaseId: number }[] } } } }>(
-					`mutation($id:ID!,$body:String!,$path:String!){addPullRequestReviewThread(input:{pullRequestReviewId:$id,body:$body,path:$path}){thread{comments(first:1){nodes{databaseId}}}}}`,
-					{ id: String(reviewId), body: c.body, path: c.at.kind === "finding" ? c.at.finding.path : "" },
-				);
-				return { id: graphql.addPullRequestReviewThread.thread.comments.nodes[0].databaseId };
-			})) as { id: number };
-			return String(created.id);
+			const reviewNode = this.pendingReviewNodeId ?? String(reviewId);
+			const finding = c.at.kind === "finding" ? c.at.finding : undefined;
+			const files = (await this.request("GET", `/repos/${ev.repo}/pulls/${ev.mr}/files?per_page=1`).catch(() => [])) as {
+				filename: string;
+			}[];
+			const path = finding?.path ?? files[0]?.filename ?? "README.md";
+			const line = finding?.scope === "line" ? finding.range.end : 1;
+			const startLine = finding?.scope === "line" && finding.range.end !== finding.range.start ? finding.range.start : null;
+			const graphql = await this.graphql<{ addPullRequestReviewThread: { thread: { comments: { nodes: { databaseId: number }[] } } } }>(
+				`mutation($id:ID!,$body:String!,$path:String!,$line:Int!,$startLine:Int){addPullRequestReviewThread(input:{pullRequestReviewId:$id,body:$body,path:$path,line:$line,startLine:$startLine,side:RIGHT,startSide:RIGHT}){thread{comments(first:1){nodes{databaseId}}}}}`,
+				{ id: reviewNode, body: c.body, path, line, startLine },
+			);
+			return String(graphql.addPullRequestReviewThread.thread.comments.nodes[0].databaseId);
 		}
 		const pr = await this.pull(ev);
 		const finding = c.at.finding;
@@ -612,14 +626,15 @@ export class GitHubForge {
 	private async resolve(ev: MrEvent, commentId: string): Promise<void> {
 		const comment = (await this.request("GET", `/repos/${ev.repo}/pulls/comments/${commentId}`).catch(() => null)) as ReviewComment | null;
 		if (!comment) {
-			try {
+			const issueComment = (await this.request("GET", `/repos/${ev.repo}/issues/comments/${commentId}`).catch(() => null)) as {
+				node_id?: string;
+			} | null;
+			if (issueComment?.node_id) {
 				await this.graphql(`mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED}){clientMutationId}}`, {
-					id: commentId,
-				});
-				return;
-			} catch {
-				return;
+					id: issueComment.node_id,
+				}).catch(() => {});
 			}
+			return;
 		}
 		const [owner, name] = ev.repo.split("/");
 		const data = await this.graphql<{

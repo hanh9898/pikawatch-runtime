@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pikawatch.dev/schema/finding.json",
+  "$id": "https://pikawatch.dev/schema/finding/v1",
   "title": "Finding",
   "type": "object",
   "required": ["path", "range", "scope", "body", "evidence"],

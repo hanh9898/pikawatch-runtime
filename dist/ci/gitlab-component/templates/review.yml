@@ -1,0 +1,8 @@
+# GitLab CI component template. Each merge request runs one pikawatch job at a time.
+pikawatch-review:
+  image: ghcr.io/hanh9898/pikawatch:0.1
+  resource_group: pikawatch-$CI_MERGE_REQUEST_IID
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - pikawatch ci

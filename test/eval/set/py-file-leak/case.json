@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/read.py",
+      "lines": [
+        2
+      ],
+      "mustMention": "close"
+    }
+  ]
+}

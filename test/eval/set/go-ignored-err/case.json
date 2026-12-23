@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "go",
+  "defects": [
+    {
+      "path": "db/query.go",
+      "lines": [
+        2
+      ],
+      "mustMention": "error"
+    }
+  ]
+}

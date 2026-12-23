@@ -1,0 +1,1 @@
+Return one structured result: { findings: Finding[], notes: [{ section, text }], score?, verdict?: { block, risk, reason, findings: number[] } }. `verdict.findings` indexes findings that passed the evidence rule.

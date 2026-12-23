@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "ruby",
+  "defects": [
+    {
+      "path": "app/orders.rb",
+      "lines": [
+        4
+      ],
+      "mustMention": "N+1"
+    }
+  ]
+}

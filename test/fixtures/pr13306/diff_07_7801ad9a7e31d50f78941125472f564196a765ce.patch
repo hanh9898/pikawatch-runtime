@@ -1,0 +1,726 @@
+diff --git a/apps/p4/plugins/home/building-logo.tsx b/apps/p4/plugins/home/building-logo.tsx
+index 21013260c15..08ecebb6674 100644
+--- a/apps/p4/plugins/home/building-logo.tsx
++++ b/apps/p4/plugins/home/building-logo.tsx
+@@ -95,6 +95,7 @@ function painter(element: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+ 			blue: token("--semantic-color-logo-symbol-1"),
+ 			coral: token("--semantic-color-logo-symbol-2"),
+ 			yellow: token("--semantic-color-logo-symbol-3"),
++			calamine: token("--semantic-color-logo-symbol-4"),
+ 		};
+ 		const ratio = devicePixelRatio || 1;
+ 		// Sized only when its box changed: setting a canvas's size clears it and costs a frame's work.
+diff --git a/apps/p4/plugins/home/floor.module.css b/apps/p4/plugins/home/floor.module.css
+index 75dd1f5afe3..6476075f248 100644
+--- a/apps/p4/plugins/home/floor.module.css
++++ b/apps/p4/plugins/home/floor.module.css
+@@ -1,5 +1,5 @@
+ /* The first run's floor (floor.tsx): square cells across the map's column, six or seven (`--columns`), 0.375rem apart
+- * (the design's gap); the empty squares filling out the last row look like a thing's square while dim, without a face. */
++ * (the design's gap). */
+ 
+ .floor {
+ 	display: grid;
+@@ -13,8 +13,3 @@
+ .floor > li {
+ 	aspect-ratio: 1;
+ }
+-
+-.empty {
+-	border-radius: var(--semantic-dimension-radius-small);
+-	background: color-mix(in oklch, var(--semantic-color-background-fill-secondary) 50%, transparent);
+-}
+diff --git a/apps/p4/plugins/home/floor.tsx b/apps/p4/plugins/home/floor.tsx
+index bab41f92584..f6aba0395b5 100644
+--- a/apps/p4/plugins/home/floor.tsx
++++ b/apps/p4/plugins/home/floor.tsx
+@@ -1,7 +1,6 @@
+ // The first run's floor (`Floor`): Global's things as a grid of squares six or seven across under the apps, the slot
+ // of the thing being added at the end of the first row, beside the act, Session defaults right under it; the last row
+-// filled out with empty squares, so the grid always ends on a whole row (`layout`). It lights in stages: nothing but
+-// the slot while the app asks; then the three things the sentence names, 120 ms apart; once a provider landed in the
++// may end short, its room at its end (`layout`). It lights in stages: nothing but the slot while the app asks; then the three things the sentence names, 120 ms apart; once a provider landed in the
+ // slot, every thing, ring by ring outward from it (110 ms a ring), a thing not in effect arriving muted; then all
+ // settled.
+ 
+@@ -39,37 +38,29 @@ export type FloorProps = {
+ 	readonly slotRef?: Ref<HTMLLIElement>;
+ };
+ 
+-/** One cell of the floor: a thing's square, the slot (or the provider in it), or an empty square. */
+-type Cell =
+-	| { readonly kind: "thing"; readonly thing: GlobalThing }
+-	| { readonly kind: "slot" }
+-	| { readonly kind: "empty"; readonly key: string };
++/** One cell of the floor: a thing's square, or the slot (or the provider in it). */
++type Cell = { readonly kind: "thing"; readonly thing: GlobalThing } | { readonly kind: "slot" };
+ 
+ /** The floor's cells and their columns (see `layout`). */
+ type Layout = { readonly columns: number; readonly cells: readonly Cell[] };
+ 
+ /**
+- * The floor's cells: six or seven across, whichever needs fewer empty squares to end on a whole row (at least two rows
+- * where Session defaults is among them); the slot ends the first row, Session defaults the second, right under it (so
+- * the link from it to the act drops straight down); the empty squares open the last row; the other things in their
+- * order around them.
++ * The floor's cells: six or seven across, whichever leaves the last row fuller; the slot ends the first row, Session
++ * defaults the second, right under it (so the link from it to the act drops straight down; with fewer things, it comes
++ * last); the other things in their order around them, the last row ending short at its end.
+  */
+ function layout(things: readonly GlobalThing[]): Layout {
+ 	const defaults = things.find((thing) => thing.defaults);
+ 	const count = things.length + 1;
+-	const minRows = defaults === undefined ? 1 : 2;
+-	const shape = (columns: number) => {
+-		const rows = Math.max(minRows, Math.ceil(count / columns));
+-		return { columns, rows, empty: rows * columns - count };
+-	};
+-	const six = shape(6);
+-	const seven = shape(7);
+-	const { columns, rows, empty } = seven.empty < six.empty ? seven : six;
+-	const cells: (Cell | undefined)[] = Array.from({ length: rows * columns }, () => undefined);
+-	cells[columns - 1] = SLOT;
+-	if (defaults !== undefined) cells[2 * columns - 1] = { kind: "thing", thing: defaults };
+-	const last = (rows - 1) * columns;
+-	for (let index = 0; index < empty; index++) cells[last + index] = { kind: "empty", key: `empty-${index}` };
++	const short = (columns: number) => (columns - (count % columns)) % columns;
++	const columns = short(7) < short(6) ? 7 : 6;
++	const cells: (Cell | undefined)[] = Array.from({ length: count }, () => undefined);
++	cells[Math.min(columns, count) - 1] = SLOT;
++	if (defaults !== undefined) {
++		const at = Math.min(2 * columns, count) - 1;
++		// Fewer things than two rows: Session defaults last, unless that is the slot's place.
++		cells[cells[at] === undefined ? at : count - 1] = { kind: "thing", thing: defaults };
++	}
+ 	const rest = things.filter((thing) => thing !== defaults);
+ 	let next = 0;
+ 	// The cells left open are as many as the other things: each takes the next.
+@@ -87,9 +78,6 @@ export function Floor({ things, center, stage, named, hot, onHot, active, slotLa
+ 	return (
+ 		<ol className={styles.floor} data-floor={stage} style={columnsStyle(columns)}>
+ 			{cells.map((cell, index) => {
+-				if (cell.kind === "empty")
+-					// Nothing to point at or light: the grid's shape only.
+-					return <li aria-hidden="true" className={styles.empty} data-floor-empty="" key={cell.key} />;
+ 				if (cell.kind === "slot")
+ 					return center.kind === "provider" ? (
+ 						<ProviderSquare
+diff --git a/apps/p4/plugins/home/intro-blocks.ts b/apps/p4/plugins/home/intro-blocks.ts
+index 340242a31a6..feb219d1c6e 100644
+--- a/apps/p4/plugins/home/intro-blocks.ts
++++ b/apps/p4/plugins/home/intro-blocks.ts
+@@ -6,7 +6,7 @@
+ // cell per frame, and ends on the whole lockup (the symbol glided left, "ROAM" fading in beside it).
+ 
+ /**
+- * A block's color: one of the falling pieces' four, the clear row's flash, the settled word's (`ink`: the page's
++ * A block's color: one of the falling pieces' four (named after pi.dev's, painted in the Pi logo's), the clear row's flash, the settled word's (`ink`: the page's
+  * text), or one of the Pi symbol's three (`coral`, `blue`, `yellow`: the brand's logo tokens, flat).
+  */
+ export type BlockColor = "cyan" | "red" | "green" | "orange" | "flash" | "ink" | SymbolColor;
+@@ -14,8 +14,11 @@ export type BlockColor = "cyan" | "red" | "green" | "orange" | "flash" | "ink" |
+ /** The Pi symbol's colors. */
+ export type SymbolColor = "coral" | "blue" | "yellow";
+ 
+-/** The colors the page gives: its text and the symbol's three (the brand's logo tokens). */
+-export type Palette = { readonly ink: string } & Readonly<Record<SymbolColor, string>>;
++/**
++ * The colors the page gives: its text, the symbol's three and the logo's fourth, calamine blue (the brand's logo
++ * tokens `--semantic-color-logo-symbol-1..4`); without `calamine` the green piece takes the symbol's blue.
++ */
++export type Palette = { readonly ink: string; readonly calamine?: string } & Readonly<Record<SymbolColor, string>>;
+ 
+ /** Cells by `row:column` key, each with its color. */
+ export type Cells = ReadonlyMap<string, BlockColor>;
+@@ -56,20 +59,25 @@ export const SYMBOL_LEFT = 2 + X_OFFSET;
+ const FPS = 18;
+ const CLEAR_ROW = 6 + Y_OFFSET;
+ 
+-const FILL: Record<Exclude<BlockColor, "ink" | SymbolColor>, string> = {
+-	cyan: "#4B607C",
+-	red: "#8F4632",
+-	green: "#A3A473",
+-	orange: "#D4904E",
+-	flash: "#fff5b4",
++/**
++ * The falling pieces' colors are the Pi logo's four (the brand's logo tokens, as bright as the symbol they become):
++ * the orange piece cream yellow, the red coral red, the cyan cerulean blue, the green calamine blue.
++ */
++const PIECE_TONE: Partial<Record<BlockColor, "blue" | "coral" | "calamine" | "yellow">> = {
++	cyan: "blue",
++	red: "coral",
++	green: "calamine",
++	orange: "yellow",
+ };
+ 
+-const BORDER: Partial<Record<BlockColor, string>> = {
+-	cyan: "#2D3D55",
+-	red: "#4F271C",
+-	green: "#5A5A3F",
+-	orange: "#754F2B",
+-};
++/** The clear row's flash. */
++const FLASH = "#fff5b4";
++
++/**
++ * How strong a piece's bevel is: its edges are its own color under black at this fraction of pi.dev's alphas, so the
++ * hue reads as the logo's rather than darkened.
++ */
++const SHADE = 0.32;
+ 
+ /** A piece: its color, its cells relative to its top-left, where it starts (a corner) and where it lands. */
+ type Piece = {
+@@ -399,20 +407,22 @@ type Box = { readonly left: number; readonly top: number; readonly width: number
+ type Sides = { readonly top: boolean; readonly right: boolean; readonly bottom: boolean; readonly left: boolean };
+ 
+ /**
+- * One block as pi.dev draws it: its face, lighter above and darker below, and bevelled edges, fainter where it meets a
+- * block of its own color. The flash, the word's color and the symbol's are flat.
++ * One block as pi.dev draws it: its face, a touch lighter above and darker below, and bevelled edges, fainter where it
++ * meets a block of its own color; a piece's face is the logo's color itself and its bevel a light shade of it. The
++ * flash, the word's color and the symbol's are flat.
+  */
+ function paintBlock(ctx: CanvasRenderingContext2D, box: Box, color: BlockColor, palette: Palette, same: Sides) {
+-	ctx.fillStyle =
+-		color === "ink" || color === "coral" || color === "blue" || color === "yellow" ? palette[color] : FILL[color];
++	const tone = PIECE_TONE[color];
++	const symbol = color === "ink" || color === "coral" || color === "blue" || color === "yellow";
++	ctx.fillStyle = symbol ? palette[color] : tone === undefined ? FLASH : (palette[tone] ?? palette.blue);
+ 	ctx.fillRect(box.left, box.top, box.width, box.height);
+-	const border = BORDER[color];
+-	if (border === undefined) return;
++	if (tone === undefined) return;
++	const border = "#000000";
+ 	const inner = { left: box.left + 1, top: box.top + 1, width: box.width - 2, height: box.height - 2 };
+ 	const inset = box.width > 4 && box.height > 4;
+ 	const fill = (style: string, alpha: number, x: number, y: number, w: number, h: number) => {
+ 		if (alpha <= 0 || w <= 0 || h <= 0) return;
+-		ctx.globalAlpha = alpha;
++		ctx.globalAlpha = style === border ? alpha * SHADE : alpha;
+ 		ctx.fillStyle = style;
+ 		ctx.fillRect(x, y, w, h);
+ 		ctx.globalAlpha = 1;
+diff --git a/apps/p4/plugins/home/intro.tsx b/apps/p4/plugins/home/intro.tsx
+index 62007ebe1bb..95e12668452 100644
+--- a/apps/p4/plugins/home/intro.tsx
++++ b/apps/p4/plugins/home/intro.tsx
+@@ -4,7 +4,7 @@
+ // a time as the hero's own wordmark, and Home's entrance follows. Nothing fades out and nothing is drawn twice: the
+ // intro's last frame is the hero. A tap or a key (not Tab, not a shortcut) skips to the whole lockup. With reduced
+ // motion nothing travels: the symbol fades in where it lives, then the wordmark. It draws on a canvas over Home's area
+-// on the display's frames, in the page's colors (its text, the brand's logo tokens), and hands the hero over through
++// on the display's frames, in the page's colors (its text, the brand's logo tokens, which the falling pieces take too), and hands the hero over through
+ // the view's `data-intro-symbol` and `data-intro-letters` (`home.module.css` hides both until then).
+ 
+ import { type RefObject, useEffect, useRef } from "react";
+@@ -204,6 +204,7 @@ function canvasPainter({ canvas, ctx }: Scene) {
+ 			blue: token("--semantic-color-logo-symbol-1"),
+ 			coral: token("--semantic-color-logo-symbol-2"),
+ 			yellow: token("--semantic-color-logo-symbol-3"),
++			calamine: token("--semantic-color-logo-symbol-4"),
+ 		};
+ 	};
+ 	return {
+diff --git a/apps/p4/plugins/home/provider-choice.module.css b/apps/p4/plugins/home/provider-choice.module.css
+index 48b573f864c..4cfc9745472 100644
+--- a/apps/p4/plugins/home/provider-choice.module.css
++++ b/apps/p4/plugins/home/provider-choice.module.css
+@@ -1,8 +1,10 @@
+ /* The provider choice (provider-choice.tsx). The featured cards rest toned down and come alive on hover, focus and while
+- * signing in: Radius's ring, the logo's four colours turning (9 s a turn, paused with reduced motion), mixes from 40 %
+- * to its full colours and its soft glow under the card rises (0.1 to 0.6, 0.4 on dark); OpenRouter's border and glow
++ * signing in: Radius's card is washed in the logo's colours, crisp and unblurred: yellow, coral, blue, cyan across it
++ * (neighbours only meet, so yellow never mixes with blue to brown), faint over the canvas; its border runs the same colours across (yellow, coral, blue, cyan) mixed from 45 % to its full colours, the wash rises
++ * (12 to 18 %, 7 to 11 % on dark, where warm colours this faint turn brown) and a soft glow in the border's colours lights up around the card, never inside it
++ * (masked to the card's outside, so the wash stays clean); nothing turns. OpenRouter's border and glow
+  * take its brand's grape (its own colour, light and dark: no Elanor token names it). Keyboard focus draws no browser
+- * ring on a card: it lights the card as hover does and adds the card's own ring outside it (Radius's turning colours,
++ * ring on a card: it lights the card as hover does and adds the card's own ring outside it (Radius's border colours,
+  * OpenRouter's grape), 2px clear of the card. The card is its head (the press, or the status while signing in) and,
+  * for a provider with several ways to sign in, a fold under it holding Auth's ways: it grows open and folds shut (its
+  * rows' height, 250 ms) as the chevron turns down and back, both at once with reduced motion; the ways line up with
+@@ -10,10 +12,10 @@
+  * text colour, its keyboard focus Elanor's halo, as Elanor's buttons have. The standard rows are 3rem settings rows. Elanor's tokens, the logo's among them; the
+  * design's few odd sizes (the cards' insets, the marks) stay as written. */
+ 
+-@property --spin {
+-	syntax: "<angle>";
++@property --tint {
++	syntax: "<percentage>";
+ 	inherits: false;
+-	initial-value: 0deg;
++	initial-value: 0%;
+ }
+ 
+ @property --ring-mix {
+@@ -31,6 +33,7 @@
+ 
+ .card {
+ 	--openrouter: light-dark(#7624f4, #9b6bff);
++	/* The lit cards' one glow under them, Radius's filter and OpenRouter's shadow alike: 10px low, 8px in, 24px soft. */
+ 	/* The head's start inset and its mark's width: the fold's ways start where the name does. */
+ 	--inset: var(--semantic-dimension-space-padding-large);
+ 	--mark: 2.25rem;
+@@ -75,7 +78,9 @@ button.head:disabled {
+ 	outline: none;
+ }
+ 
+-/* The fold: Auth's ways inside the card or row, their height growing from none. */
++/* The fold: Auth's ways inside the card or row, their height growing from none. It clips rather than hides: a hidden
++ * overflow is a scroller, and Chrome's scroll anchoring scrolls it a pixel while it grows, so the ways' top line would
++ * hide under its edge until the grow ends; a clip can't scroll, so the line comes and goes with the height. */
+ .fold {
+ 	display: grid;
+ 	grid-template-rows: 0fr;
+@@ -88,7 +93,7 @@ button.head:disabled {
+ 
+ .folded {
+ 	min-block-size: 0;
+-	overflow: hidden;
++	overflow: clip;
+ }
+ 
+ /* In a card the ways start at the name (its rows' own inset taken off), a small gap under the last. */
+@@ -102,66 +107,79 @@ button.head:disabled {
+ 		0.625rem;
+ }
+ 
+-.card .fold[data-open] .folded {
++.card .folded > * {
+ 	padding-block-end: var(--semantic-dimension-space-padding-small);
+ }
+ 
+ .card[data-provider="radius"] {
+-	--ring-mix: 40%;
++	--ring-mix: 45%;
++	--tint: var(--tint-rest, 12%);
+ 	--mark: 2.5rem;
+ 	border: 1.5px solid transparent;
+ 	background:
++		linear-gradient(
++			100deg,
++			color-mix(in oklab, var(--semantic-color-logo-symbol-3) var(--tint), transparent),
++			color-mix(in oklab, var(--semantic-color-logo-symbol-2) var(--tint), transparent) 35%,
++			color-mix(in oklab, var(--semantic-color-logo-symbol-1) var(--tint), transparent) 70%,
++			color-mix(in oklab, var(--semantic-color-logo-symbol-4) var(--tint), transparent)
++		)
++		padding-box,
+ 		linear-gradient(var(--semantic-color-background-canvas), var(--semantic-color-background-canvas)) padding-box,
+-		conic-gradient(
+-			from var(--spin),
+-			color-mix(
+-				in oklab,
+-				var(--semantic-color-logo-symbol-2) var(--ring-mix),
+-				var(--semantic-color-border-secondary)
+-			),
++		linear-gradient(
++			100deg,
+ 			color-mix(
+ 				in oklab,
+ 				var(--semantic-color-logo-symbol-3) var(--ring-mix),
+ 				var(--semantic-color-border-secondary)
+ 			),
+ 			color-mix(
+-				in oklab,
+-				var(--semantic-color-logo-symbol-4) var(--ring-mix),
+-				var(--semantic-color-border-secondary)
+-			),
++					in oklab,
++					var(--semantic-color-logo-symbol-2) var(--ring-mix),
++					var(--semantic-color-border-secondary)
++				)
++				35%,
+ 			color-mix(
+-				in oklab,
+-				var(--semantic-color-logo-symbol-1) var(--ring-mix),
+-				var(--semantic-color-border-secondary)
+-			),
++					in oklab,
++					var(--semantic-color-logo-symbol-1) var(--ring-mix),
++					var(--semantic-color-border-secondary)
++				)
++				70%,
+ 			color-mix(
+ 				in oklab,
+-				var(--semantic-color-logo-symbol-2) var(--ring-mix),
++				var(--semantic-color-logo-symbol-4) var(--ring-mix),
+ 				var(--semantic-color-border-secondary)
+ 			)
+ 		)
+ 		border-box;
+-	animation: spin-ring 9s linear infinite;
+-	transition: --ring-mix 200ms cubic-bezier(0.16, 1, 0.3, 1);
++	transition:
++		--ring-mix 200ms cubic-bezier(0.16, 1, 0.3, 1),
++		--tint 200ms cubic-bezier(0.16, 1, 0.3, 1);
+ }
+ 
++/* The glow: the border's colours blurred under the card, a little low, shown only outside the card (the mask cuts
++ * out the card's box, its content box here), so it lights the page and never muddies the wash. */
+ .card[data-provider="radius"]::before {
+ 	content: "";
+ 	position: absolute;
+-	inset: 6px 4px -6px;
++	inset: calc(-1.5px - 40px);
+ 	z-index: -1;
+-	border-radius: inherit;
+-	background: conic-gradient(
+-		from var(--spin),
+-		var(--semantic-color-logo-symbol-2),
+-		var(--semantic-color-logo-symbol-3),
+-		var(--semantic-color-logo-symbol-4),
+-		var(--semantic-color-logo-symbol-1),
+-		var(--semantic-color-logo-symbol-2)
+-	);
+-	filter: blur(18px);
+-	opacity: 0.1;
+-	animation: spin-ring 9s linear infinite;
++	padding: 40px;
++	background:
++		linear-gradient(
++			100deg,
++			var(--semantic-color-logo-symbol-3),
++			var(--semantic-color-logo-symbol-2) 35%,
++			var(--semantic-color-logo-symbol-1) 70%,
++			var(--semantic-color-logo-symbol-4)
++		)
++		center 18px / calc(100% - 16px) calc(100% - 16px) no-repeat content-box padding-box;
++	filter: blur(12px);
++	mask:
++		linear-gradient(#000 0 0) content-box exclude,
++		linear-gradient(#000 0 0);
++	opacity: 0;
++	pointer-events: none;
+ 	transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+ }
+ 
+@@ -171,46 +189,48 @@ button.head:disabled {
+ 
+ .card[data-provider="radius"]:is(:hover, :has(> .head:focus-visible), [data-state]) {
+ 	--ring-mix: 100%;
++	--tint: var(--tint-lit, 18%);
+ 	transition-duration: 250ms;
+ }
+ 
+ .card[data-provider="radius"]:is(:hover, :has(> .head:focus-visible), [data-state])::before {
+-	--glow: 0.6;
+-	opacity: var(--glow);
++	opacity: var(--glow, 0.5);
+ 	transition-duration: 250ms;
+ }
+ 
+-:root[data-color-scheme="dark"] .card[data-provider="radius"]::before {
+-	--glow: 0.4;
++:root[data-color-scheme="dark"] .card[data-provider="radius"] {
++	--tint-rest: 7%;
++	--tint-lit: 11%;
++	--glow: 0.36;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+-	:root:not([data-color-scheme]) .card[data-provider="radius"]::before {
+-		--glow: 0.4;
++	:root:not([data-color-scheme]) .card[data-provider="radius"] {
++		--tint-rest: 7%;
++		--tint-lit: 11%;
++		--glow: 0.36;
+ 	}
+ }
+ 
+-/* Radius's keyboard focus: a second ring in the logo's turning colours, 2px clear of the card (a mask leaves its 2px). */
++/* Radius's keyboard focus: a second ring in the border's colours, 2px clear of the card (a mask leaves its 2px). */
+ .card[data-provider="radius"]::after {
+ 	content: "";
+ 	position: absolute;
+ 	inset: calc(-1.5px - 4px);
+ 	padding: var(--semantic-dimension-border-width-focus-ring);
+ 	border-radius: calc(var(--semantic-dimension-radius-medium) + 4px);
+-	background: conic-gradient(
+-		from var(--spin),
+-		var(--semantic-color-logo-symbol-2),
++	background: linear-gradient(
++		100deg,
+ 		var(--semantic-color-logo-symbol-3),
+-		var(--semantic-color-logo-symbol-4),
+-		var(--semantic-color-logo-symbol-1),
+-		var(--semantic-color-logo-symbol-2)
++		var(--semantic-color-logo-symbol-2) 35%,
++		var(--semantic-color-logo-symbol-1) 70%,
++		var(--semantic-color-logo-symbol-4)
+ 	);
+ 	mask:
+ 		linear-gradient(#000 0 0) content-box exclude,
+ 		linear-gradient(#000 0 0);
+ 	opacity: 0;
+ 	pointer-events: none;
+-	animation: spin-ring 9s linear infinite;
+ 	transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+ }
+ 
+@@ -218,22 +238,12 @@ button.head:disabled {
+ 	opacity: 1;
+ }
+ 
+-@keyframes spin-ring {
+-	to {
+-		--spin: 360deg;
+-	}
+-}
+-
+-@media (prefers-reduced-motion: reduce) {
+-	.card[data-provider="radius"],
+-	.card[data-provider="radius"]::before,
+-	.card[data-provider="radius"]::after {
+-		animation: none;
+-	}
+-}
+-
+ .card[data-provider="openrouter"] {
+ 	border-color: color-mix(in oklab, var(--openrouter) 30%, var(--semantic-color-border-secondary));
++	--openrouter-glow: light-dark(
++		color-mix(in oklab, var(--openrouter) 40%, transparent),
++		color-mix(in oklab, var(--openrouter) 28%, transparent)
++	);
+ 	box-shadow: 0 6px 18px -14px color-mix(in oklab, var(--openrouter) 40%, transparent);
+ 	transition:
+ 		border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+@@ -242,9 +252,7 @@ button.head:disabled {
+ 
+ .card[data-provider="openrouter"]:is(:hover, :has(> .head:focus-visible), [data-state]) {
+ 	border-color: color-mix(in oklab, var(--openrouter) 85%, var(--semantic-color-border-secondary));
+-	box-shadow:
+-		0 0 0 1px color-mix(in oklab, var(--openrouter) 35%, transparent),
+-		0 10px 26px -10px color-mix(in oklab, var(--openrouter) 75%, transparent);
++	box-shadow: 0 10px 24px -8px var(--openrouter-glow);
+ 	transition-duration: 250ms;
+ }
+ 
+@@ -253,7 +261,7 @@ button.head:disabled {
+ 	box-shadow:
+ 		0 0 0 2px var(--semantic-color-background-canvas),
+ 		0 0 0 calc(2px + var(--semantic-dimension-border-width-focus-ring)) var(--openrouter),
+-		0 10px 26px -10px color-mix(in oklab, var(--openrouter) 75%, transparent);
++		0 10px 24px -8px var(--openrouter-glow);
+ }
+ 
+ .mark {
+@@ -524,7 +532,7 @@ button.row:focus-visible {
+ 		var(--semantic-dimension-space-padding-medium);
+ }
+ 
+-.rows .fold[data-open] .folded {
++.rows .folded > * {
+ 	padding-block-end: var(--semantic-dimension-space-padding-small);
+ }
+ 
+diff --git a/apps/p4/plugins/home/test/home-app.test.ts b/apps/p4/plugins/home/test/home-app.test.ts
+index 800f56b73d7..411f4ef384c 100644
+--- a/apps/p4/plugins/home/test/home-app.test.ts
++++ b/apps/p4/plugins/home/test/home-app.test.ts
+@@ -232,11 +232,18 @@ describe("the home app", { skip: BROWSER_SKIP }, () => {
+ 				const choice = `${present("[data-stage] [data-floor]")} && ${present(`[data-act="choose"] [data-provider="radius"]`)}`;
+ 				await browser.wait(`${choice} && ${present(`${tile("coding")}[data-state="asking"]`)}`);
+ 				await browser.wait(present(`[data-floor="named"]`));
+-				// The floor ends on a whole row (a Pi's twelve things and the slot: seven across, one empty square).
+-				const lastRow = await browser.evaluate<number>(
+-					`(() => { const floor = document.querySelector("[data-stage] [data-floor]"); return floor.children.length % getComputedStyle(floor).gridTemplateColumns.split(" ").length; })()`,
++				// Session defaults sits right under the slot; nothing but things on the floor (the last row may end short).
++				const under = await browser.evaluate<number>(
++					`(() => { const floor = document.querySelector("[data-stage] [data-floor]"); const cells = [...floor.children]; const at = (selector) => cells.findIndex((cell) => cell.matches(selector)); return at("[data-defaults]") - at("[data-slot]") - getComputedStyle(floor).gridTemplateColumns.split(" ").length; })()`,
++				);
++				assert.equal(under, 0, "Session defaults under the slot");
++				assert.equal(
++					await browser.evaluate(
++						`document.querySelectorAll("[data-stage] [data-floor] > [aria-hidden='true']").length`,
++					),
++					0,
++					"no empty squares",
+ 				);
+-				assert.equal(lastRow, 0, "the last row is full");
+ 				assert.equal(await browser.evaluate(present(`${tile("craft")}[data-state="aside"]`)), true);
+ 				await browser.wait(present("[data-restore-offer] button"));
+ 				await browser.wait(`document.querySelector('[data-act="choose"]')?.getAnimations().length === 0`);
+diff --git a/apps/p4/plugins/home/test/intro-blocks.test.ts b/apps/p4/plugins/home/test/intro-blocks.test.ts
+index 44b58acbb6c..498b0ffcced 100644
+--- a/apps/p4/plugins/home/test/intro-blocks.test.ts
++++ b/apps/p4/plugins/home/test/intro-blocks.test.ts
+@@ -3,7 +3,8 @@
+ // clears into the word "Pi" in ink, which then takes the Pi symbol's colors on the symbol's cells; the stage is today's
+ // place, as wide as the area allows up to 820 px and centred in the view's top 70 %. The smooth assembly (the building
+ // logo's) starts empty, glides its pieces through fractional cells, and ends on the lockup centred on the board, "ROAM"
+-// whole, which stays; painting cells paints them as the same blocks would.
++// whole, which stays; painting cells paints them as the same blocks would, the falling pieces in the Pi logo's four
++// colors with a light bevel.
+ 
+ import assert from "node:assert/strict";
+ import { describe, it } from "node:test";
+@@ -16,6 +17,7 @@ import {
+ 	finalMoment,
+ 	lockup,
+ 	momentAt,
++	type Palette,
+ 	paintBlocks,
+ 	paintCells,
+ 	ROAM_LETTERS,
+@@ -136,6 +138,23 @@ describe("painting", () => {
+ 		assert.ok(fromCells.calls.length > 0);
+ 		assert.deepEqual(fromCells.calls, fromBlocks.calls);
+ 	});
++
++	it("paints the falling pieces' faces in the Pi logo's four colors, their bevels a light shade", () => {
++		const grid = { left: 0, top: 0, cell: 10 };
++		const palette: Palette = { ink: "#111", blue: "#00f", coral: "#f00", yellow: "#ff0", calamine: "#0ff" };
++		const face = (color: "cyan" | "red" | "green" | "orange", given: Palette = palette) => {
++			const { calls, ctx } = recorder();
++			paintCells(ctx, new Map([["0:0", color]]), grid, given);
++			assert.ok(calls.every((call) => !call.startsWith("#000000") || Number(call.split(/[@:]/)[1]) <= 0.35));
++			return calls[0];
++		};
++		assert.deepEqual(
++			(["cyan", "red", "orange", "green"] as const).map((color) => face(color)),
++			["#00f@1:0,0,10,10", "#f00@1:0,0,10,10", "#ff0@1:0,0,10,10", "#0ff@1:0,0,10,10"],
++		);
++		const { calamine: _, ...three } = palette;
++		assert.equal(face("green", three), "#00f@1:0,0,10,10", "the symbol's blue without the fourth");
++	});
+ });
+ 
+ /** A 2D context recording each fill with its style and alpha. */
+diff --git a/apps/p4/plugins/providers/provider-marks.module.css b/apps/p4/plugins/providers/provider-marks.module.css
+index 4cc60abc0e0..9ff2691e21d 100644
+--- a/apps/p4/plugins/providers/provider-marks.module.css
++++ b/apps/p4/plugins/providers/provider-marks.module.css
+@@ -10,6 +10,8 @@
+ 	inline-size: var(--size);
+ 	block-size: var(--size);
+ 	fill: currentColor;
++	/* Radius's symbol (the Radius plugin's) fills a mark's box: the place sized it. */
++	--radius-symbol-inset: 0;
+ }
+ 
+ .openrouter {
+@@ -17,6 +19,20 @@
+ 	aspect-ratio: 1024 / 730;
+ }
+ 
++/* A mark as a built-in kind's icon (`providerIcon`), among the icons of lists and headers: square at the icon size,
++ * its logo optically as big as theirs (whose drawings keep clear of the box's edge, about 15px of 20). OpenRouter's
++ * wide glyph spans four fifths of the box, Radius's solid square three quarters (its own inset). */
++.mark[data-provider-icon] {
++	--radius-symbol-inset: 0.125;
++}
++
++.openrouter[data-provider-icon] {
++	box-sizing: border-box;
++	block-size: var(--size);
++	aspect-ratio: auto;
++	padding-inline: calc(var(--size) * 0.1);
++}
++
+ /* On the path, not the drawing: a place colouring its icons' drawings keeps OpenRouter's own colours. */
+ .grape {
+ 	fill: light-dark(#7624f4, #fcfcfe);
+diff --git a/apps/p4/plugins/providers/provider-marks.tsx b/apps/p4/plugins/providers/provider-marks.tsx
+index ad2aaffb536..950268e3544 100644
+--- a/apps/p4/plugins/providers/provider-marks.tsx
++++ b/apps/p4/plugins/providers/provider-marks.tsx
+@@ -17,8 +17,17 @@ import { BUILT_IN_PROVIDERS } from "./kinds.ts";
+ import { LOGOS } from "./provider-logos.ts";
+ import styles from "./provider-marks.module.css";
+ 
+-/** The mark of a provider thing of kind `kind` (see the file's head). */
+-export function ProviderMarkView({ kind, name, labelled, size }: ProviderMarkProps) {
++/**
++ * The mark of a provider thing of kind `kind` (see the file's head); `icon`: as the kind's icon (`providerIcon`), its
++ * logo optically balanced with the icons beside it in lists and headers (provider-marks.module.css).
++ */
++export function ProviderMarkView({
++	kind,
++	name,
++	labelled,
++	size,
++	icon,
++}: ProviderMarkProps & { readonly icon?: boolean }) {
+ 	const iconOf = useKindIcon();
+ 	const Radius = useComponent(RadiusMark);
+ 	const builtIn = BUILT_IN_OF_KIND.get(kind);
+@@ -27,6 +36,7 @@ export function ProviderMarkView({ kind, name, labelled, size }: ProviderMarkPro
+ 	const label = labelled === true ? named : undefined;
+ 	const shared = {
+ 		"data-provider-mark": builtIn?.providerType ?? kind,
++		"data-provider-icon": icon === true ? "" : undefined,
+ 		style: size === undefined ? undefined : ({ "--provider-mark-size": size } as CSSProperties),
+ 	};
+ 	if (builtIn?.providerType === "openrouter")
+@@ -106,7 +116,7 @@ export function providerIcon(providerType: string): ComponentType {
+ 	if (kind === undefined) return NeurologyIcon;
+ 	if (providerType === RADIUS) return RadiusIcon;
+ 	if (providerType !== "openrouter" && LOGOS[providerType] === undefined) return NeurologyIcon;
+-	const Icon = () => <ProviderMarkView kind={kind} />;
++	const Icon = () => <ProviderMarkView icon kind={kind} />;
+ 	Icon.displayName = `ProviderIcon(${providerType})`;
+ 	return Icon;
+ }
+@@ -123,6 +133,6 @@ function RadiusIcon() {
+ 	return Radius === undefined || RADIUS_KIND === undefined ? (
+ 		<NeurologyIcon />
+ 	) : (
+-		<ProviderMarkView kind={RADIUS_KIND} />
++		<ProviderMarkView icon kind={RADIUS_KIND} />
+ 	);
+ }
+diff --git a/apps/p4/plugins/providers/test/provider-marks.stand-ins.test.tsx b/apps/p4/plugins/providers/test/provider-marks.stand-ins.test.tsx
+index 909720d98b5..2e73a4c6619 100644
+--- a/apps/p4/plugins/providers/test/provider-marks.stand-ins.test.tsx
++++ b/apps/p4/plugins/providers/test/provider-marks.stand-ins.test.tsx
+@@ -134,6 +134,16 @@ describe("the provider marks", () => {
+ 		);
+ 		page.render(<Icon />);
+ 		await waitFor(() => assert.ok(document.querySelector('svg[data-provider-mark="openrouter"]') !== null));
++		assert.ok(
++			document.querySelector('svg[data-provider-mark="openrouter"]')?.hasAttribute("data-provider-icon"),
++			"drawn as an icon: optically as big as the icons beside it",
++		);
++	});
++
++	it("draws a mark through the token as its place sizes it, not as a kind icon", async () => {
++		await drawn([{ kind: kindOf("openrouter") }, { kind: RadiusModels.name }], ["things", "radius"]);
++		await waitFor(() => assert.ok(document.querySelector("[data-radius-symbol]") !== null));
++		assert.equal(document.querySelectorAll("[data-provider-icon]").length, 0);
+ 	});
+ 
+ 	it("gives the built-in radius type Radius's symbol as its icon, the brain icon while the Radius plugin is off", async () => {
+@@ -173,5 +183,6 @@ describe("the provider marks", () => {
+ 		await waitFor(() =>
+ 			assert.equal(document.querySelectorAll('[data-provider-mark="radius"] [data-radius-symbol] path').length, 4),
+ 		);
++		assert.ok(document.querySelector('[data-provider-mark="radius"]')?.hasAttribute("data-provider-icon"));
+ 	});
+ });
+diff --git a/apps/p4/plugins/radius/radius-symbol.module.css b/apps/p4/plugins/radius/radius-symbol.module.css
+index 2b6f8d99b90..7c9f94047fb 100644
+--- a/apps/p4/plugins/radius/radius-symbol.module.css
++++ b/apps/p4/plugins/radius/radius-symbol.module.css
+@@ -1,11 +1,19 @@
+ /* Radius's symbol (radius-symbol.tsx): square, at the place's `--provider-mark-size` (a provider mark's box), else the
+- * icon size; its four parts in the page's logo tokens. Elanor's tokens. */
++ * icon size; its four parts in the page's logo tokens. Elanor's tokens.
++ *
++ * A solid square reads bigger than the icons beside it (whose drawings keep clear of their box's edge): inset by an
++ * eighth of the box on each side (`--radius-symbol-inset`, a fraction of the box), so as a kind icon in a list or a
++ * header it covers about what they do (15px of a 20px box). The providers' marks set the inset to 0 where a place
++ * sizes the mark itself (Home's cards and squares), and keep it where the mark stands as a kind icon. */
+ 
+ .symbol {
++	--box: var(--provider-mark-size, var(--semantic-dimension-size-icon));
+ 	display: block;
+ 	flex: none;
+-	inline-size: var(--provider-mark-size, var(--semantic-dimension-size-icon));
+-	block-size: var(--provider-mark-size, var(--semantic-dimension-size-icon));
++	box-sizing: border-box;
++	inline-size: var(--box);
++	block-size: var(--box);
++	padding: calc(var(--box) * var(--radius-symbol-inset, 0.125));
+ }
+ 
+ .yellow {

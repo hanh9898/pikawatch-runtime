@@ -7,4 +7,31 @@ pikawatch — merge request review runtime
 
 Usage:
   pikawatch <command> [options]
+
+Commands:
+  review [link|owner/repo#n|group/project!n]   Review a merge request, or a local diff
+  watch                                        Poll assigned merge requests
+  webhook                                      Run the webhook server
+  ci                                           Run from CI environment variables
+  init [--dry-run] [--ci]                      Write operator config with default switches
+  doctor                                       Report engine, sandbox, token and feedback health
+  config                                       Print the effective config and its sources
+  replay <file>                                Replay a recorded run and compare writes
+  schedule --task <remind|health>              Run a scheduled task (used by CI schedules)
+  rules mine --since <date>                    Mine rules from past reviews (operator)
+  ext install <package>[@<version>]            Install an extension package (operator)
+
+review options:
+  --diff <file|->          Review a diff file instead of a merge request; no forge writes
+  --worktree               Review the uncommitted changes of the current worktree
+  --format text|json|codequality
+  --rules <file>           Use a local rules file (operator trust level only)
+  --dry-run                Do not write to the forge
+  --engine <name>          pi | claude-code | fake
+  --record <file>          Append the trigger event to a replay recording
+
+watch options:
+  --interval <seconds>
+webhook options:
+  --host <host> --port <port>
 ```

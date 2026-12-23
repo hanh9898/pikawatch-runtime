@@ -1,0 +1,13 @@
+{
+  "group": "out-of-hunk",
+  "language": "py",
+  "defects": [
+    {
+      "path": "app/client.py",
+      "lines": [
+        1
+      ],
+      "mustMention": "TIMEOUT"
+    }
+  ]
+}

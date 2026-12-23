@@ -8,7 +8,6 @@ interface PiTool {
 	label: string;
 	description: string;
 	parameters: object;
-	terminate?: boolean;
 	execute: (id: string, args: unknown) => Promise<{ content: { type: "text"; text: string }[]; details: undefined }>;
 }
 
@@ -23,7 +22,6 @@ export default function piSubmit(pi: PiApi): void {
 		label: "Submit result",
 		description: "Submit the final structured result and end the run.",
 		parameters: schema,
-		terminate: true,
 		execute: async (_id, args) => ({
 			content: [{ type: "text", text: "submitted" }],
 			details: undefined,

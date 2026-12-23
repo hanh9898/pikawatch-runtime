@@ -6,7 +6,7 @@
   "required": ["findings"],
   "additionalProperties": false,
   "properties": {
-    "findings": { "type": "array", "items": { "$ref": "../finding.json" } },
+    "findings": { "type": "array", "items": { "$ref": "https://pikawatch.dev/schema/finding/v1" } },
     "notes": {
       "type": "array",
       "items": {

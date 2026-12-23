@@ -1,0 +1,13 @@
+{
+  "group": "in-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/files.ts",
+      "lines": [
+        3
+      ],
+      "mustMention": "path traversal"
+    }
+  ]
+}

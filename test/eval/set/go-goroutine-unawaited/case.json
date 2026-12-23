@@ -1,0 +1,14 @@
+{
+  "group": "in-hunk",
+  "language": "go",
+  "defects": [
+    {
+      "path": "sync/jobs.go",
+      "lines": [
+        3,
+        4
+      ],
+      "mustMention": "goroutine"
+    }
+  ]
+}

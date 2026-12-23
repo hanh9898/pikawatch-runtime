@@ -1,0 +1,13 @@
+{
+  "group": "out-of-hunk",
+  "language": "ts",
+  "defects": [
+    {
+      "path": "src/label.ts",
+      "lines": [
+        3
+      ],
+      "mustMention": "case"
+    }
+  ]
+}
