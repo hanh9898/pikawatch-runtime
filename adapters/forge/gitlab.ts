@@ -547,7 +547,7 @@ export class GitLabForge {
 		const position = this.positionOf(ev, mr, c.at);
 		if (this.draft) {
 			const draft = (await this.request("POST", `/projects/${this.project(ev)}/merge_requests/${ev.mr}/draft_notes`, {
-				body: c.body,
+				note: c.body,
 				...(position ? { position } : {}),
 			})) as GitLabNote;
 			return String(draft.id);
