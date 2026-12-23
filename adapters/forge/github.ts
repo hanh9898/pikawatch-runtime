@@ -488,7 +488,15 @@ export class GitHubForge {
 			label: async (ev, at, change) => {
 				const issue = at.kind === "issue" ? at.issue : ev.mr;
 				if (change.add.length) await this.request("POST", `/repos/${ev.repo}/issues/${issue}/labels`, { labels: change.add });
+				const login = await this.login();
+				const events = (await this.request("GET", `/repos/${ev.repo}/issues/${issue}/events?per_page=100`).catch(() => [])) as {
+					event: string;
+					label?: { name: string };
+					actor?: { login: string };
+				}[];
 				for (const label of change.remove) {
+					const last = [...events].reverse().find((e) => e.event === "labeled" && e.label?.name === label);
+					if (!last || last.actor?.login !== login) continue;
 					await this.request("DELETE", `/repos/${ev.repo}/issues/${issue}/labels/${encodeURIComponent(label)}`);
 				}
 			},

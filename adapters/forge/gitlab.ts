@@ -440,17 +440,27 @@ export class GitLabForge {
 				await this.request("PUT", `/projects/${this.project(ev)}/merge_requests/${ev.mr}`, { description: text });
 			},
 			label: async (ev, at, change) => {
-				if (at.kind === "issue") {
-					await this.request("PUT", `/projects/${this.project(ev)}/issues/${at.issue}`, {
-						add_labels: change.add.join(","),
-						remove_labels: change.remove.join(","),
-					});
-					return;
-				}
-				await this.request("PUT", `/projects/${this.project(ev)}/merge_requests/${ev.mr}`, {
-					add_labels: change.add.join(","),
-					remove_labels: change.remove.join(","),
+				const login = await this.login();
+				const path =
+					at.kind === "issue"
+						? `/projects/${this.project(ev)}/issues/${at.issue}`
+						: `/projects/${this.project(ev)}/merge_requests/${ev.mr}`;
+				const eventsPath = at.kind === "issue" ? `${path}/resource_label_events` : `${path}/resource_label_events`;
+				const events = (await this.request("GET", `${eventsPath}?per_page=100`).catch(() => [])) as {
+					action: string;
+					label?: { name: string };
+					user?: { username: string };
+				}[];
+				const removable = change.remove.filter((label) => {
+					const last = [...events].reverse().find((e) => e.label?.name === label);
+					return last?.action === "add" && last.user?.username === login;
 				});
+				if (change.add.length || removable.length) {
+					await this.request("PUT", path, {
+						add_labels: change.add.join(","),
+						remove_labels: removable.join(","),
+					});
+				}
 			},
 			push: async (ev, p) => {
 				const ws = new GitWorkspace(this.gitOptionsFor(ev.repo));

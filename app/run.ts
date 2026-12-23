@@ -22,6 +22,7 @@ import { riskFlags } from "../ext/risk.ts";
 import { source } from "../ext/source.ts";
 import { stale } from "../ext/stale.ts";
 import { verify } from "../ext/verify.ts";
+import { buildAttestation } from "./attest.ts";
 import { callerAllowed, parseCommand, replyKey } from "./commands.ts";
 import { type AuthFile, ConfigError, type LoadedConfig, type RunMode, trustLevel } from "./config.ts";
 import { featureEnabled } from "./features.ts";
@@ -568,6 +569,18 @@ export async function runReview(input: RunInput): Promise<RunOutput> {
 				changedLines,
 			);
 			if (feedback.length) audit.append({ run: runId, feedback });
+		}
+
+		if (featureEnabled(cfg, "attest") && cfg["attest.enabled"] === true) {
+			const attestation = buildAttestation({
+				repo: currentMr.repo,
+				head: currentMr.head,
+				rulesDigest: ruleDigest,
+				configDigest: digest(JSON.stringify(input.config.values)),
+				engine: input.engineAdapter.name,
+				engineVersion: await input.engineAdapter.version(spec).catch(() => "unknown"),
+			});
+			await Bun.write(join(logDir, "attestation.json"), JSON.stringify(attestation, null, 2));
 		}
 
 		audit.append({

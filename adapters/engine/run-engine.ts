@@ -20,7 +20,7 @@ export function loadSchema(name: string): object {
 /** Inlines finding.json into a schema that $refs it, for engines that cannot resolve relative refs. */
 export function inlineFindingSchema(schema: object): object {
 	const text = JSON.stringify(schema);
-	if (!text.includes("../finding.json")) return schema;
+	if (!text.includes("../finding.json") && !text.includes("/schema/finding/v1")) return schema;
 	const finding = JSON.parse(readFileSync(join(SCHEMA_ROOT, "finding.json"), "utf8")) as Record<string, unknown>;
 	delete finding.$id;
 	delete finding.$schema;
@@ -28,7 +28,7 @@ export function inlineFindingSchema(schema: object): object {
 		if (Array.isArray(node)) return node.map(replace);
 		if (node && typeof node === "object") {
 			const obj = node as Record<string, unknown>;
-			if (obj.$ref === "../finding.json") return finding;
+			if (obj.$ref === "../finding.json" || obj.$ref === "https://pikawatch.dev/schema/finding/v1") return finding;
 			const out: Record<string, unknown> = {};
 			for (const [key, value] of Object.entries(obj)) out[key] = replace(value);
 			return out;

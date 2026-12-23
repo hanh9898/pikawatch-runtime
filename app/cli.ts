@@ -21,9 +21,13 @@ import {
 	stateDir,
 } from "./config.ts";
 import { doctorReport, formatDoctor } from "./doctor.ts";
+import { installExtension } from "./extensions.ts";
 import { runInit } from "./init.ts";
+import { AuditLog } from "./log.ts";
 import { replayFile } from "./replay.ts";
+import { mineRules, rulesPatch } from "./rules.ts";
 import { runReview } from "./run.ts";
+import { sarifLog } from "./sarif.ts";
 import { runScheduledTask } from "./schedules.ts";
 import { runWatch } from "./watch.ts";
 import { startWebhookServer } from "./webhook-server.ts";
@@ -213,6 +217,7 @@ async function projectSettings(reader: ForgeReader, ev: MrEvent): Promise<Record
 
 function formatFindings(findings: Finding[], format: string): string {
 	if (format === "json") return `${JSON.stringify(findings, null, 2)}\n`;
+	if (format === "sarif") return `${JSON.stringify(sarifLog(findings), null, 2)}\n`;
 	if (format === "codequality") {
 		const rows = findings.map((f) => ({
 			description: f.body,
@@ -487,12 +492,32 @@ export async function main(argv: string[]): Promise<number> {
 				return await cmdReplay(args, env);
 			case "schedule":
 				return await runScheduledTask(String(args.flags.task ?? "remind"), env);
-			case "rules":
-				process.stderr.write("rules mine is implemented in app/rules.ts\n");
+			case "rules": {
+				if (args.positionals[0] !== "mine") {
+					process.stderr.write("usage: pikawatch rules mine --since <date>\n");
+					return 2;
+				}
+				const operator = loadOperatorConfig(env);
+				const config = mergeLayers([operator]);
+				const audit = new AuditLog(stateDir() + "/logs");
+				const since = String(args.flags.since ?? "1970-01-01");
+				const auth = loadAuth(env);
+				const { adapter, spec } = engineFor((config.values["engine.name"] as string) ?? "fake", config, auth, env);
+				const runner = async (task: { prompt: string; schema: object; write?: boolean }) =>
+					(await adapter.run({ ...task, worktree: process.cwd(), write: false }, spec)).result;
+				const rules = await mineRules(audit.readAll(), since, runner);
+				process.stdout.write(`${rulesPatch("# AGENTS.md\n", rules)}\n`);
 				return 0;
-			case "ext":
-				process.stderr.write("ext install is implemented in app/extensions.ts\n");
-				return 0;
+			}
+			case "ext": {
+				if (args.positionals[0] !== "install" || !args.positionals[1]) {
+					process.stderr.write("usage: pikawatch ext install <package>[@<version>]\n");
+					return 2;
+				}
+				const result = await installExtension(args.positionals[1]);
+				process.stdout.write(result.output);
+				return result.code;
+			}
 			default:
 				process.stderr.write(`unknown command: ${command}\n${HELP}`);
 				return 2;
