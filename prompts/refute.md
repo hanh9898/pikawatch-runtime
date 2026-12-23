@@ -1,0 +1,1 @@
+For each finding you receive, decide whether it is wrong. Refute it only with an exact quote from the diff or the head files that contradicts it. Return { refuted: [{ index, reason, evidence }] }. A finding you cannot refute stays.

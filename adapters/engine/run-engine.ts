@@ -17,14 +17,15 @@ export function loadSchema(name: string): object {
 	return JSON.parse(readFileSync(file, "utf8")) as object;
 }
 
-export function validateResult(schemaName: string, result: unknown): unknown {
+export function validateResult(schemaOrName: string | object, result: unknown): unknown {
 	const ajv = new Ajv2020({ strict: false, allErrors: true });
 	const finding = JSON.parse(readFileSync(join(SCHEMA_ROOT, "finding.json"), "utf8")) as Record<string, unknown>;
 	ajv.addSchema(finding);
-	const schema = loadSchema(schemaName);
+	const schema = typeof schemaOrName === "string" ? loadSchema(schemaOrName) : schemaOrName;
+	const label = typeof schemaOrName === "string" ? schemaOrName : ((schema as { $id?: string }).$id ?? "schema");
 	const validate = ajv.compile(schema);
 	if (!validate(result)) {
-		throw new EngineError(`engine-error: output does not match ${schemaName}: ${ajv.errorsText(validate.errors)}`);
+		throw new EngineError(`engine-error: output does not match ${label}: ${ajv.errorsText(validate.errors)}`);
 	}
 	return result;
 }

@@ -117,7 +117,7 @@ export const piAdapter: EngineAdapter = {
 			}
 		}
 		if (!sawResult) throw new EngineError(`engine-error: pi produced no submit_result (exit ${r.code})`);
-		validateResult("review", result);
+		validateResult(task.schema, result);
 		return { result, session, usage, argv, ms: r.ms };
 	},
 

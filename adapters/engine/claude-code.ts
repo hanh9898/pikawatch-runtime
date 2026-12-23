@@ -89,7 +89,7 @@ export const claudeCodeAdapter: EngineAdapter = {
 		if (output.is_error === true || output.structured_output === undefined) {
 			throw new EngineError(`engine-error: claude-code failed: is_error=${output.is_error ?? false}`);
 		}
-		validateResult("review", output.structured_output);
+		validateResult(task.schema, output.structured_output);
 		return {
 			result: output.structured_output,
 			session: output.session_id ?? sessionId,
