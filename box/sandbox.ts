@@ -85,10 +85,14 @@ export function macProfile(options: SandboxOptions): string {
 export function bwrapWrap(options: SandboxOptions): string[] {
 	const args = [
 		"bwrap",
-		"--unshare-all",
+		"--unshare-net",
+		"--unshare-ipc",
+		"--unshare-uts",
+		"--unshare-user",
 		"--die-with-parent",
 		"--new-session",
-		"--proc",
+		"--ro-bind",
+		"/proc",
 		"/proc",
 		"--dev",
 		"/dev",
@@ -104,17 +108,22 @@ export function bwrapWrap(options: SandboxOptions): string[] {
 	];
 	for (const lib of ["/lib64", "/lib32"]) if (existsSync(lib)) args.push("--ro-bind", lib, lib);
 	if (existsSync("/etc")) args.push("--ro-bind", "/etc", "/etc");
-	args.push("--ro-bind", real(options.worktree), "/worktree");
-	if (options.mirror && existsSync(options.mirror)) args.push("--ro-bind", real(options.mirror), "/mirror");
-	args.push("--bind", real(options.runDir), real(options.runDir));
-	if (options.writeWorktree) args.push("--bind", real(options.writeWorktree), "/write");
-	if (options.proxySocket) {
-		args.push("--bind", options.proxySocket, "/pikawatch-proxy.sock");
-	}
 	for (const path of [...engineReadPaths(options.engineName), ...(options.readPaths ?? [])].map(real)) {
 		if (existsSync(path)) args.push("--ro-bind", path, path);
 	}
-	args.push("--chdir", "/worktree", "--setenv", "HOME", join(options.runDir, "engine", "home"));
+	const worktree = real(options.worktree);
+	args.push("--ro-bind", worktree, worktree);
+	if (options.mirror && existsSync(options.mirror)) {
+		const mirror = real(options.mirror);
+		args.push("--ro-bind", mirror, mirror);
+	}
+	args.push("--bind", real(options.runDir), real(options.runDir));
+	if (options.writeWorktree) {
+		const writable = real(options.writeWorktree);
+		args.push("--bind", writable, writable);
+	}
+	if (options.proxySocket) args.push("--bind", options.proxySocket, options.proxySocket);
+	args.push("--chdir", worktree, "--setenv", "HOME", join(options.runDir, "engine", "home"));
 	return args;
 }
 
