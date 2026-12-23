@@ -228,7 +228,8 @@ export class GitLabForge {
 		}
 		const drafts = (await this.request("GET", `/projects/${this.project(ev)}/merge_requests/${ev.mr}/draft_notes`)) as GitLabNote[];
 		for (const note of drafts) {
-			if (note.author.id !== me) continue;
+			// Draft notes belong to the token account; the API omits the author field.
+			if (note.author && note.author.id !== me) continue;
 			const p = publishedFromMarker(String(note.id), note.body, true);
 			if (p) out.push(p);
 		}
