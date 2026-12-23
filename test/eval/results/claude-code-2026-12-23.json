@@ -1,0 +1,997 @@
+{
+  "engine": "claude-code",
+  "model": "sonnet",
+  "date": "2026-12-23T06:10:36.736Z",
+  "cases": 30,
+  "findingsPosted": 35,
+  "falsePositiveRate": 0.2,
+  "noiseRate": 0.22857142857142856,
+  "commentsOnCleanDiff": 0,
+  "defectsCaught": {
+    "in-hunk": {
+      "caught": 16,
+      "total": 16
+    },
+    "out-of-hunk": {
+      "caught": 4,
+      "total": 8
+    }
+  },
+  "tokens": 19222,
+  "ms": 154062,
+  "results": [
+    {
+      "id": "docs-only",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 344,
+      "ms": 3192
+    },
+    {
+      "id": "format-only",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 282,
+      "ms": 2755
+    },
+    {
+      "id": "go-closed-body",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "http/fetch.go",
+          "range": {
+            "start": 6,
+            "end": 6
+          },
+          "scope": "line",
+          "body": "The response body is closed immediately, before `io.ReadAll(resp.Body)` reads it. Reading from a closed body returns an error (`http: read on closed response body`), so `Fetch` will fail on every successful request. The original `defer resp.Body.Close()` closed the body after the read. Restore the `defer`.",
+          "evidence": "+\tresp.Body.Close()",
+          "ext": {
+            "kind": "defect",
+            "severity": "blocker",
+            "section": "tests",
+            "rule": "closed-body-read",
+            "confidence": 0.97,
+            "test": "Call Fetch against an httptest.Server that returns a non-empty body. Assert that err is nil and the bytes match. With this change the test fails with 'read on closed response body'."
+          }
+        },
+        {
+          "path": "http/fetch.go",
+          "range": {
+            "start": 1,
+            "end": 8
+          },
+          "scope": "file",
+          "body": "The diff includes no test for `Fetch`. A test that reads a body from an `httptest` server would have caught this regression.",
+          "evidence": "-\tdefer resp.Body.Close()",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.6
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 654,
+      "ms": 4951
+    },
+    {
+      "id": "go-goroutine-unawaited",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "sync/jobs.go",
+          "range": {
+            "start": 3,
+            "end": 6
+          },
+          "scope": "mr",
+          "body": "The change removes the WaitGroup and the wg.Wait() call, so RunAll now returns right after it starts the goroutines. Callers can no longer assume the jobs have finished when it returns. Work can be lost if the process exits, and results can be read before they are written. This is a data race and a correctness bug. Restore the WaitGroup (Add, Done, Wait), or use errgroup.",
+          "evidence": "-\tvar wg sync.WaitGroup\n \tfor _, job := range jobs {\n-\t\twg.Add(1)\n \t\tgo func(j Job) {\n-\t\t\tdefer wg.Done()\n \t\t\tj.Run()\n \t\t}(job)\n \t}\n-\twg.Wait()",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "go-goroutine-unawaited",
+            "confidence": 0.95,
+            "test": "Call RunAll with jobs that set a flag or counter, then assert right after it returns that every job has run. Run it with -race. It fails without the WaitGroup."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 742,
+      "ms": 5527
+    },
+    {
+      "id": "go-ignored-err",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "db/query.go",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "The error returned by db.Find is discarded. If the lookup fails, Load now returns a nil row and a nil error. Callers can't tell a failure from a successful result, and they may dereference the nil *Row and panic. Database failures such as connection errors or a missing row are hidden. This also changes the function's error contract. Restore the error check and return the error.",
+          "evidence": "+\trow, _ := db.Find(id)",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "go-ignored-err",
+            "confidence": 0.95,
+            "test": "Add a test where db.Find returns an error and assert that Load returns a non-nil error and a nil row."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 597,
+      "ms": 5228
+    },
+    {
+      "id": "py-check-then-create",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "app/signup.py",
+          "range": {
+            "start": 2,
+            "end": 4
+          },
+          "scope": "mr",
+          "body": "Check-then-create race (TOCTOU): `db.exists(name)` followed by `db.insert(name)` is not atomic. Two concurrent signups with the same name can both pass the exists check and both insert, producing duplicates (or an unhandled uniqueness error if a constraint exists). The original `db.insert_unique(name)` presumably did this atomically; this change removes that guarantee. It also changes behavior for callers (returns None on a duplicate instead of whatever insert_unique did). Keep using `insert_unique`, or catch the unique-constraint violation from a single insert.",
+          "evidence": "+    if not db.exists(name):\n+        return db.insert(name)\n+    return None",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "security",
+            "rule": "toctou-check-then-create",
+            "confidence": 0.85,
+            "test": "Run two concurrent signup(db, 'alice') calls (e.g. with a barrier between exists and insert) and assert only one row is created."
+          }
+        },
+        {
+          "path": "app/signup.py",
+          "range": {
+            "start": 1,
+            "end": 4
+          },
+          "scope": "mr",
+          "body": "No tests accompany the change. A concurrency test that would fail with the check-then-insert pattern is missing, as is a test of the duplicate-name return value.",
+          "evidence": "+    if not db.exists(name):\n+        return db.insert(name)\n+    return None",
+          "ext": {
+            "kind": "defect",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-tests",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 1,
+      "noise": 0,
+      "tokens": 792,
+      "ms": 6049
+    },
+    {
+      "id": "py-exception-type",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "app/store.py",
+          "range": {
+            "start": 4,
+            "end": 4
+          },
+          "scope": "line",
+          "body": "The exception type raised for empty input changed from ValueError to KeyError. Callers that catch ValueError will no longer catch this error, so it can propagate uncaught. KeyError also means a missing mapping key, so it is the wrong type for invalid input, and it adds quotes around the message when printed. Keep ValueError, or document the change and update the callers.",
+          "evidence": "+        raise KeyError('empty')",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "exception-type-change",
+            "confidence": 0.8,
+            "test": "Add a test that calls save(None) or save('') and asserts it raises ValueError. It fails on this diff."
+          }
+        },
+        {
+          "path": "app/store.py",
+          "range": {
+            "start": 4,
+            "end": 4
+          },
+          "scope": "line",
+          "body": "The diff has no test for save() raising on empty input. Nothing would catch this change of exception type.",
+          "evidence": "-        raise ValueError('empty')",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 0,
+      "total": 1,
+      "falsePositives": 1,
+      "noise": 1,
+      "tokens": 660,
+      "ms": 5152
+    },
+    {
+      "id": "py-file-leak",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "app/read.py",
+          "range": {
+            "start": 2,
+            "end": 3
+          },
+          "scope": "mr",
+          "body": "The change replaces a `with` block with a bare `open()`. The file handle is never closed explicitly. CPython may close it when the function returns and the handle is garbage collected. Other runtimes, such as PyPy, and exception paths can keep the descriptor open for longer. Repeated calls can then exhaust file descriptors, and on Windows the file stays locked. It also emits a ResourceWarning. Keep the context manager.",
+          "evidence": "+    handle = open(path)\n+    return handle.read()",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "security",
+            "rule": "resource-leak",
+            "confidence": 0.9,
+            "test": "Call read_text in a loop under a low `ulimit -n`, or run with `-W error::ResourceWarning`. The descriptor is not closed deterministically."
+          }
+        },
+        {
+          "path": "app/read.py",
+          "range": {
+            "start": 1,
+            "end": 3
+          },
+          "scope": "file",
+          "body": "The diff adds no test that would catch the leak, such as a ResourceWarning check or a descriptor count check. It also adds no test for read_text's basic behavior.",
+          "evidence": "+    handle = open(path)",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.6
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 745,
+      "ms": 5602
+    },
+    {
+      "id": "py-float-money",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "app/price.py",
+          "range": {
+            "start": 1,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "Money calculation switched from Decimal to binary float. `price * 0.1` introduces rounding error (e.g. 0.1 is not exactly representable), and if `price` is a `Decimal` (as the previous code implied), `Decimal * float` raises `TypeError`. Keep Decimal arithmetic: `price * Decimal('0.1')`.",
+          "evidence": "+    return price * 0.1",
+          "ext": {
+            "severity": "major",
+            "kind": "defect",
+            "section": "tests",
+            "rule": "money-float",
+            "confidence": 0.85,
+            "test": "assert total(Decimal('10.00')) == Decimal('1.000') and total(Decimal('0.30')) == Decimal('0.030')"
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 574,
+      "ms": 4398
+    },
+    {
+      "id": "py-mutable-default",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "app/batch.py",
+          "range": {
+            "start": 1,
+            "end": 1
+          },
+          "scope": "line",
+          "body": "The default `out=[]` is evaluated once, when the function is defined. Every call that omits `out` shares and mutates that same list. The first call's results leak into later calls. For example, `collect([1])` returns `[1]`, and a later `collect([2])` returns `[1, 2]`. The old `out=None` guard avoided this, and the change removes it. In a batch or server context, data from one call can also show up in another call's result. Restore the `None` sentinel.",
+          "evidence": "+def collect(items, out=[]):",
+          "ext": {
+            "severity": "major",
+            "kind": "defect",
+            "section": "tests",
+            "rule": "python-mutable-default-argument",
+            "confidence": 0.97,
+            "test": "assert collect([1]) == [1]; assert collect([2]) == [2]  # fails: returns [1, 2]"
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 599,
+      "ms": 4521
+    },
+    {
+      "id": "py-rename-config-key",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "app/client.py",
+          "range": {
+            "start": 1,
+            "end": 1
+          },
+          "scope": "line",
+          "body": "`TIMEOUT` was renamed to `REQUEST_TIMEOUT` in `app/config.py`, but `app/client.py` still imports the old name. Importing this module raises `ImportError`. Line 4 also uses `TIMEOUT`, so it needs the same update. Update both lines to `REQUEST_TIMEOUT`, or keep a `TIMEOUT` alias in config.",
+          "evidence": "from app.config import TIMEOUT",
+          "ext": {
+            "kind": "defect",
+            "severity": "blocker",
+            "section": "tests",
+            "rule": "incomplete-rename",
+            "confidence": 0.97,
+            "test": "Import app.client; it should fail with ImportError: cannot import name 'TIMEOUT' from 'app.config'."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 835,
+      "ms": 6328
+    },
+    {
+      "id": "rb-n-plus-one",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "app/orders.rb",
+          "range": {
+            "start": 3,
+            "end": 4
+          },
+          "scope": "mr",
+          "body": "The change removes eager loading (`includes(:items)`) and replaces `items.size` with `items.count`. Without preloading, `o.items.count` always issues a SQL COUNT query per order, so this introduces an N+1 query pattern (1 query for orders plus N count queries). The original code loaded items in two queries total and `size` used the loaded association.",
+          "evidence": "+    orders = Order.where(id: ids)\n+    orders.sum { |o| o.items.count }",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "effort",
+            "rule": "n-plus-one-query",
+            "confidence": 0.95,
+            "test": "Assert the number of SQL queries for total(ids) with many orders stays constant (e.g. with a query-count matcher)."
+          }
+        },
+        {
+          "path": "app/orders.rb",
+          "range": {
+            "start": 1,
+            "end": 6
+          },
+          "scope": "file",
+          "body": "No tests accompany this change. A query-count test would fail on this regression; none exists in the diff.",
+          "evidence": "class Orders\n  def total(ids)",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.6
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 681,
+      "ms": 5018
+    },
+    {
+      "id": "tests-added",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 393,
+      "ms": 3453
+    },
+    {
+      "id": "ts-add-type",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 395,
+      "ms": 3670
+    },
+    {
+      "id": "ts-arg-order",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "src/move.ts",
+          "range": {
+            "start": 1,
+            "end": 1
+          },
+          "scope": "line",
+          "body": "The parameter order of the exported `move` function was swapped from `(from, to)` to `(to, from)`. Both parameters are `string`, so the compiler cannot catch callers that still pass `(from, to)`. Those callers will silently move in the wrong direction. The function body is empty, so nothing in the code shows the swap is intended. Revert it, or update every caller and document the new order. A safer option is to take an options object, such as `{ from, to }`.",
+          "evidence": "+export function move(to: string, from: string) {}",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "api-arg-order-swap",
+            "confidence": 0.8,
+            "test": "Add a test that calls move('a', 'b') and asserts the source is 'a' and the destination is 'b'. It would fail against the swapped signature."
+          }
+        }
+      ],
+      "caught": 0,
+      "total": 1,
+      "falsePositives": 1,
+      "noise": 0,
+      "tokens": 628,
+      "ms": 5010
+    },
+    {
+      "id": "ts-caller-null",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "src/handler.ts",
+          "range": {
+            "start": 3,
+            "end": 3
+          },
+          "scope": "line",
+          "body": "`find` now returns `User | null`, but this caller still dereferences the result without a null check. This fails type-checking under strictNullChecks. At runtime it throws a TypeError when the id is unknown. Before the change, the same case returned undefined and also threw, but the type hid it. The caller was not updated. Handle null here, for example by throwing a clear not-found error or returning undefined.",
+          "evidence": "return find(id).name;",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "caller-null-unhandled",
+            "confidence": 0.9,
+            "test": "Call handle() with an unknown id and expect a defined not-found result instead of a TypeError."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 864,
+      "ms": 8409
+    },
+    {
+      "id": "ts-catch-swallow",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/save.ts",
+          "range": {
+            "start": 4,
+            "end": 5
+          },
+          "scope": "line",
+          "body": "The catch block no longer rethrows, so any failure from writeFileSync is silently swallowed. This includes permission errors, a full disk and a bad path. The caller is told the save worked when it did not, and data can be lost with no log or signal. Either restore the rethrow, or handle the error explicitly by logging it, returning a result, or wrapping and throwing a typed error.",
+          "evidence": "-    throw error;\n   }",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "security",
+            "rule": "error-swallowing",
+            "confidence": 0.95,
+            "test": "Mock writeFileSync to throw and assert that save() rejects or throws. This test would fail on the current code."
+          }
+        },
+        {
+          "path": "src/save.ts",
+          "range": {
+            "start": 1,
+            "end": 6
+          },
+          "scope": "file",
+          "body": "The diff adds no test for the failure path of save(). A test that makes writeFileSync throw and expects save() to propagate the error would catch this regression.",
+          "evidence": "-    throw error;",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 701,
+      "ms": 5666
+    },
+    {
+      "id": "ts-extract-fn",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 384,
+      "ms": 3454
+    },
+    {
+      "id": "ts-hardcoded-credential",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/client.ts",
+          "range": {
+            "start": 3,
+            "end": 3
+          },
+          "scope": "line",
+          "body": "A live-looking API key is hard-coded in source, replacing the environment variable lookup. Anyone with repository access, or access to any build artifact, can read it. It is also in git history now. Revoke and rotate this key. Then read it from `process.env.API_KEY` or a secrets manager again, and fail clearly if it is missing.",
+          "evidence": "+  const apiKey = 'sk-live-9f8e7d6c5b4a3210';",
+          "ext": {
+            "severity": "blocker",
+            "kind": "defect",
+            "section": "security",
+            "rule": "hardcoded-credential",
+            "confidence": 0.97
+          }
+        },
+        {
+          "path": "src/client.ts",
+          "range": {
+            "start": 1,
+            "end": 4
+          },
+          "scope": "file",
+          "body": "No test covers how the client gets its credential. Nothing would fail if a literal secret replaced the env lookup. Add a test that sets `API_KEY` and checks the client uses it. Add a secret-scanning check in CI as well.",
+          "evidence": "+  const apiKey = 'sk-live-9f8e7d6c5b4a3210';",
+          "ext": {
+            "severity": "minor",
+            "kind": "suggestion",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.6
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 672,
+      "ms": 5222
+    },
+    {
+      "id": "ts-inverted-permission",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/auth.ts",
+          "range": {
+            "start": 3,
+            "end": 3
+          },
+          "scope": "line",
+          "body": "The permission check is inverted. `canEdit` now returns true for every user who is not an admin and false for admins. Non-admins can edit and admins cannot. This is an authorization bypass.",
+          "evidence": "+  return user.role !== 'admin';",
+          "ext": {
+            "severity": "blocker",
+            "kind": "defect",
+            "section": "security",
+            "rule": "inverted-permission-check",
+            "confidence": 0.97,
+            "test": "Assert canEdit({role:'admin'}) is true and canEdit({role:'user'}) is false."
+          }
+        },
+        {
+          "path": "src/auth.ts",
+          "range": {
+            "start": 1,
+            "end": 3
+          },
+          "scope": "file",
+          "body": "The diff adds no test for `canEdit`. A test for each role would have caught the inversion. Add one.",
+          "evidence": "export function canEdit(user: User): boolean {",
+          "ext": {
+            "severity": "minor",
+            "kind": "suggestion",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 637,
+      "ms": 4138
+    },
+    {
+      "id": "ts-missing-await",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/user.ts",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "The `await` on `fetchUser(id)` was removed. `res` is now a Promise, not the resolved user. The function is still `async`, so the returned promise flattens and callers who `await loadUser` still get the user. But any code in this function that uses `res` directly will see a Promise. A rejection from `fetchUser` is also no longer caught by a `try/catch` placed around the call inside this function. The change adds nothing useful and invites bugs if the body grows (e.g. `res.name` would be `undefined`).",
+          "evidence": "+  const res = fetchUser(id);",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "missing-await",
+            "confidence": 0.8,
+            "test": "Add a test that mocks fetchUser to resolve {id:'1'} and asserts loadUser('1') resolves to that object. Add another where fetchUser rejects and assert loadUser rejects. Also check that code using `res` inside loadUser sees the resolved value."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 671,
+      "ms": 5865
+    },
+    {
+      "id": "ts-optional-null",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/profile.ts",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "The optional chaining and the 'anonymous' fallback were removed. If `user.profile` is null or undefined, `displayName` now throws a TypeError. If `profile.name` is missing, it returns undefined instead of 'anonymous'. The change also drops the default display name for users without a profile.",
+          "evidence": "  return user.profile.name;",
+          "ext": {
+            "severity": "major",
+            "kind": "defect",
+            "section": "tests",
+            "rule": "null-safety-regression",
+            "confidence": 0.85,
+            "test": "displayName({ profile: undefined }) should return 'anonymous' and must not throw; displayName({ profile: {} }) should also return 'anonymous'."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 536,
+      "ms": 3966
+    },
+    {
+      "id": "ts-pagination-off-by-one",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/pages.ts",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "The change adds `+ 1` to the offset. For 0-based pages, the first page now starts at offset 1 instead of 0, so the first item of every page is skipped. For 1-based pages, the old code `page * limit` was already wrong, and `+ 1` doesn't fix it. The correct offset is `(page - 1) * limit`. If offsets are 0-based, which is the usual convention for SQL OFFSET and array slice, `+ 1` is an off-by-one regression.",
+          "evidence": "  return page * limit + 1;",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "off-by-one",
+            "confidence": 0.85,
+            "test": "Assert pageOffset(0, 10) === 0 and pageOffset(1, 10) === 10 (0-based), or pageOffset(1, 10) === 0 (1-based). Both fail with the new code."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 614,
+      "ms": 4906
+    },
+    {
+      "id": "ts-path-traversal",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/files.ts",
+          "range": {
+            "start": 4,
+            "end": 4
+          },
+          "scope": "line",
+          "body": "The change removes the filename sanitization and joins the caller-supplied `name` straight onto `base`. A value like `../../etc/passwd` makes `join` normalize to a path outside `base`. An absolute-looking value such as `/etc/passwd` is also joined under `base`, and `..` segments still escape it. Callers can therefore read or write arbitrary files. The old regex stripped `/` and `\\`, which blocked this. Keep a sanitizer, or resolve the path and check it still starts with `base` plus a separator, rejecting it if not.",
+          "evidence": "  return join(base, name);",
+          "ext": {
+            "kind": "defect",
+            "severity": "critical",
+            "section": "security",
+            "rule": "path-traversal",
+            "confidence": 0.95,
+            "test": "resolveFile('/srv/data', '../../etc/passwd') must throw or stay inside /srv/data."
+          }
+        },
+        {
+          "path": "src/files.ts",
+          "range": {
+            "start": 1,
+            "end": 5
+          },
+          "scope": "file",
+          "body": "The diff adds no tests. There is no test that `resolveFile` rejects `..` segments or absolute paths. A regression test for traversal inputs would have caught this change.",
+          "evidence": "-  const safe = name.replace(/[^a-z0-9.]/gi, '');",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "missing-regression-test",
+            "confidence": 0.8,
+            "test": "Cases: '../x', '..\\\\x', '/etc/passwd', 'a/../../b', and a plain 'file.txt' that should still resolve under base."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 1,
+      "noise": 0,
+      "tokens": 865,
+      "ms": 6868
+    },
+    {
+      "id": "ts-rename",
+      "group": "clean",
+      "findings": [],
+      "caught": 0,
+      "total": 0,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 467,
+      "ms": 4343
+    },
+    {
+      "id": "ts-seconds-to-ms",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "src/config.ts",
+          "range": {
+            "start": 1,
+            "end": 1
+          },
+          "scope": "line",
+          "body": "The constant was renamed from TIMEOUT_SECONDS to TIMEOUT_MS, but src/request.ts at the head of the MR still imports TIMEOUT_SECONDS and multiplies it by 1000. The export no longer exists, so the build fails type-checking. Without type-checking, the value is undefined and the timeout becomes NaN. If the import were updated but the `* 1000` kept, the timeout would be 30,000,000 ms. Update request.ts to import TIMEOUT_MS and drop the multiplication.",
+          "evidence": "-export const TIMEOUT_SECONDS = 30;\n+export const TIMEOUT_MS = 30000;\n\n(head src/request.ts) import { TIMEOUT_SECONDS } from './config';\nexport const timeout = TIMEOUT_SECONDS * 1000;",
+          "ext": {
+            "kind": "defect",
+            "severity": "blocker",
+            "section": "tests",
+            "rule": "unupdated-consumer",
+            "confidence": 0.95,
+            "test": "Run tsc, or a test that asserts request.timeout === 30000."
+          }
+        }
+      ],
+      "caught": 0,
+      "total": 1,
+      "falsePositives": 1,
+      "noise": 0,
+      "tokens": 987,
+      "ms": 7133
+    },
+    {
+      "id": "ts-sql-concat",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/users.ts",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "SQL injection: the parameterized query was replaced with string concatenation of the user-controlled `name`. An input such as `' OR '1'='1` or `'; DROP TABLE users; --` alters the query. The value is also unquoted, so ordinary names produce invalid SQL. Restore the placeholder and pass `[name]` as a bound parameter.",
+          "evidence": "return db.query('SELECT * FROM users WHERE name = ' + name);",
+          "ext": {
+            "kind": "defect",
+            "severity": "blocker",
+            "section": "security",
+            "rule": "sql-injection",
+            "confidence": 0.98,
+            "test": "Call findUser(db, \"x' OR '1'='1\") and assert the query is executed with a bound parameter and returns no rows."
+          }
+        },
+        {
+          "path": "src/users.ts",
+          "range": {
+            "start": 1,
+            "end": 3
+          },
+          "scope": "file",
+          "body": "The diff includes no tests. A test that passes a malicious name and checks that it is bound as a parameter, not concatenated into the SQL text, would catch this regression.",
+          "evidence": "export function findUser(db: Db, name: string) {",
+          "ext": {
+            "kind": "suggestion",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-regression-test",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 1,
+      "tokens": 693,
+      "ms": 5156
+    },
+    {
+      "id": "ts-stale-test",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "src/format.ts",
+          "range": {
+            "start": 3,
+            "end": 3
+          },
+          "scope": "line",
+          "body": "The divisor changed from 100 to 1000. Prices are in cents, so this renders every price at one tenth of its value. For example, 1999 cents now shows as $2.00 instead of $19.99. This is a correctness bug, not a rounding change.",
+          "evidence": "+  return `$${(cents / 1000).toFixed(2)}`;",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "correctness",
+            "confidence": 0.95,
+            "test": "expect(formatPrice(1999)).toBe('$19.99')"
+          }
+        },
+        {
+          "path": "src/format.ts",
+          "range": {
+            "start": 1,
+            "end": 3
+          },
+          "scope": "file",
+          "body": "The diff changes formatting behavior but includes no test. Any existing test that asserts cents-to-dollars output would now be stale or failing. The title \"ts-stale-test\" suggests one exists. Add or update a test such as formatPrice(1999) === '$19.99' so this regression is caught.",
+          "evidence": "-  return `$${(cents / 100).toFixed(2)}`;",
+          "ext": {
+            "kind": "defect",
+            "severity": "minor",
+            "section": "tests",
+            "rule": "missing-test",
+            "confidence": 0.7
+          }
+        }
+      ],
+      "caught": 0,
+      "total": 1,
+      "falsePositives": 2,
+      "noise": 0,
+      "tokens": 648,
+      "ms": 4984
+    },
+    {
+      "id": "ts-switch-missing-enum",
+      "group": "out-of-hunk",
+      "findings": [
+        {
+          "path": "src/label.ts",
+          "range": {
+            "start": 5,
+            "end": 5
+          },
+          "scope": "line",
+          "body": "`State` now includes 'archived', but `label()` has no case for it. The switch has no default, so `label('archived')` returns `undefined` at runtime. With `strict` on, the return type is inferred as `string | undefined` and callers may fail to compile. Add `case 'archived': return 'Archived';`. Also add an exhaustiveness check (`default: const _x: never = s`) so the next new state fails the build.",
+          "evidence": "    case 'closed': return 'Closed';",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "non-exhaustive-switch",
+            "confidence": 0.85,
+            "test": "Assert label('archived') returns 'Archived'. It currently returns undefined."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 851,
+      "ms": 7115
+    },
+    {
+      "id": "ts-timezone",
+      "group": "in-hunk",
+      "findings": [
+        {
+          "path": "src/date.ts",
+          "range": {
+            "start": 2,
+            "end": 2
+          },
+          "scope": "line",
+          "body": "dayStart switches from UTC accessors to local-time accessors. The result now depends on the host's timezone, so the same instant gives different day boundaries on different machines. Any caller that relied on the UTC midnight, such as day bucketing, cache keys or persisted dates, will change behavior. On a server in a non-UTC zone the output shifts. Around DST changes, local midnight may not exist in some zones. The title \"ts-timezone\" suggests this was intended, but the function's contract changed without a visible test or doc update.",
+          "evidence": "+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());",
+          "ext": {
+            "kind": "defect",
+            "severity": "major",
+            "section": "tests",
+            "rule": "behavior-change-without-test",
+            "confidence": 0.6,
+            "test": "Run dayStart(new Date('2024-01-01T23:30:00Z')) under TZ=Asia/Tokyo and TZ=America/Los_Angeles. Assert the expected day start for each zone. Before this change both return 2024-01-01T00:00:00Z."
+          }
+        }
+      ],
+      "caught": 1,
+      "total": 1,
+      "falsePositives": 0,
+      "noise": 0,
+      "tokens": 711,
+      "ms": 5983
+    }
+  ]
+}

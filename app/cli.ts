@@ -177,7 +177,12 @@ function engineFor(
 	const timeoutMs = Number(cfg.values["engine.timeout"] ?? 900) * 1000;
 	const args = (cfg.values["engine.args"] as string[]) ?? [];
 	const passEnv = (cfg.values["engine.passEnv"] as string[]) ?? [];
-	const envOut: Record<string, string> = { PATH: env.PATH ?? "/usr/bin:/bin" };
+	const envOut: Record<string, string> = {
+		PATH: env.PATH ?? "/usr/bin:/bin",
+		...(env.HOME ? { HOME: env.HOME } : {}),
+		...(env.USER ? { USER: env.USER } : {}),
+		...(env.LOGNAME ? { LOGNAME: env.LOGNAME } : {}),
+	};
 	for (const key of passEnv) if (env[key]) envOut[key] = env[key] as string;
 	const credential = auth.engines?.[name];
 	if (credential?.type === "env") Object.assign(envOut, credential.env ?? {});

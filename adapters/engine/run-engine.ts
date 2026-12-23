@@ -17,6 +17,27 @@ export function loadSchema(name: string): object {
 	return JSON.parse(readFileSync(file, "utf8")) as object;
 }
 
+/** Inlines finding.json into a schema that $refs it, for engines that cannot resolve relative refs. */
+export function inlineFindingSchema(schema: object): object {
+	const text = JSON.stringify(schema);
+	if (!text.includes("../finding.json")) return schema;
+	const finding = JSON.parse(readFileSync(join(SCHEMA_ROOT, "finding.json"), "utf8")) as Record<string, unknown>;
+	delete finding.$id;
+	delete finding.$schema;
+	const replace = (node: unknown): unknown => {
+		if (Array.isArray(node)) return node.map(replace);
+		if (node && typeof node === "object") {
+			const obj = node as Record<string, unknown>;
+			if (obj.$ref === "../finding.json") return finding;
+			const out: Record<string, unknown> = {};
+			for (const [key, value] of Object.entries(obj)) out[key] = replace(value);
+			return out;
+		}
+		return node;
+	};
+	return replace(schema) as object;
+}
+
 export function validateResult(schemaOrName: string | object, result: unknown): unknown {
 	const ajv = new Ajv2020({ strict: false, allErrors: true });
 	const finding = JSON.parse(readFileSync(join(SCHEMA_ROOT, "finding.json"), "utf8")) as Record<string, unknown>;
@@ -25,7 +46,7 @@ export function validateResult(schemaOrName: string | object, result: unknown): 
 	const label = typeof schemaOrName === "string" ? schemaOrName : ((schema as { $id?: string }).$id ?? "schema");
 	const validate = ajv.compile(schema);
 	if (!validate(result)) {
-		throw new EngineError(`engine-error: output does not match ${label}: ${ajv.errorsText(validate.errors)}`);
+		throw new EngineError(`output does not match ${label}: ${ajv.errorsText(validate.errors)}`);
 	}
 	return result;
 }
@@ -68,7 +89,7 @@ export async function spawnEngine(spec: SpawnSpec): Promise<SpawnResult> {
 	const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
 	const code = await proc.exited;
 	clearTimeout(timer);
-	if (timedOut) throw new EngineError(`engine-error: timed out after ${spec.timeoutMs} ms`);
+	if (timedOut) throw new EngineError(`timed out after ${spec.timeoutMs} ms`);
 	return { stdout, stderr, code, ms: Math.round(performance.now() - started) };
 }
 

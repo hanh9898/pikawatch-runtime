@@ -2,12 +2,21 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { EngineAdapter, EngineRun, EngineSpec, EngineTask } from "../types.ts";
-import { EngineError, preparePrompt, spawnEngine, validateResult } from "./run-engine.ts";
+import { EngineError, inlineFindingSchema, preparePrompt, spawnEngine, validateResult } from "./run-engine.ts";
 
 const THINKING_MAP: Record<string, string> = { off: "low", minimal: "low", low: "low", medium: "medium", high: "high" };
 
+/** Claude Code rejects the draft dialect key, so pass plain JSON Schema. */
+function claudeSchema(schema: object): object {
+	const inlined = inlineFindingSchema(schema) as Record<string, unknown>;
+	delete inlined.$schema;
+	delete inlined.$id;
+	return inlined;
+}
+
 interface ClaudeOutput {
 	is_error?: boolean;
+	result?: string;
 	structured_output?: unknown;
 	session_id?: string;
 	usage?: {
@@ -51,7 +60,7 @@ export const claudeCodeAdapter: EngineAdapter = {
 			"--output-format",
 			"json",
 			"--json-schema",
-			JSON.stringify(task.schema),
+			JSON.stringify(claudeSchema(task.schema)),
 			"--setting-sources",
 			"project",
 			"--strict-mcp-config",
@@ -87,10 +96,12 @@ export const claudeCodeAdapter: EngineAdapter = {
 		try {
 			output = JSON.parse(r.stdout) as ClaudeOutput;
 		} catch {
-			throw new EngineError(`engine-error: claude-code returned no JSON result (exit ${r.code})`);
+			throw new EngineError(`claude-code returned no JSON result (exit ${r.code}): ${r.stderr.slice(0, 300)}`);
 		}
 		if (output.is_error === true || output.structured_output === undefined) {
-			throw new EngineError(`engine-error: claude-code failed: is_error=${output.is_error ?? false}`);
+			throw new EngineError(
+				`claude-code failed: is_error=${output.is_error ?? false}: ${(output.result ?? "").slice(0, 300)} ${r.stderr.slice(0, 200)}`,
+			);
 		}
 		validateResult(task.schema, output.structured_output);
 		return {

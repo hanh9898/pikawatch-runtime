@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pikawatch.dev/schema/engine/review.json",
+  "title": "Review result",
+  "type": "object",
+  "required": ["findings"],
+  "additionalProperties": false,
+  "properties": {
+    "findings": { "type": "array", "items": { "$ref": "../finding.json" } },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["section", "text"],
+        "additionalProperties": false,
+        "properties": { "section": { "type": "string" }, "text": { "type": "string" } }
+      }
+    },
+    "score": { "type": "number", "minimum": 0, "maximum": 10 },
+    "verdict": {
+      "type": "object",
+      "required": ["block", "risk", "reason", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "block": { "type": "boolean" },
+        "risk": { "type": "string" },
+        "reason": { "type": "string" },
+        "findings": { "type": "array", "items": { "type": "integer" } }
+      }
+    }
+  }
+}

@@ -1,8 +1,8 @@
 // Eval runner: bun run eval --engine fake [--model X] [--jobs N] [--gullible]
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fakeAdapter } from "../../adapters/engine/fake/adapter.ts";
 import { claudeCodeAdapter } from "../../adapters/engine/claude-code.ts";
+import { fakeAdapter } from "../../adapters/engine/fake/adapter.ts";
 import { piAdapter } from "../../adapters/engine/pi.ts";
 import { loadSchema } from "../../adapters/engine/run-engine.ts";
 import type { EngineAdapter, EngineSpec } from "../../adapters/types.ts";
@@ -37,7 +37,7 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
 		const arg = argv[i];
 		if (!arg.startsWith("--")) continue;
 		const name = arg.slice(2);
-		if (["engine", "model", "jobs"].includes(name)) out[name] = argv[++i] ?? "";
+		if (["engine", "model", "jobs", "skip"].includes(name)) out[name] = argv[++i] ?? "";
 		else out[name] = true;
 	}
 	return out;
@@ -53,12 +53,21 @@ function normalizeDiff(raw: string): string {
 }
 
 function diffOfCase(dir: string): string {
-	const r = Bun.spawnSync(["git", "diff", "--no-index", "--no-color", "-M", "-U3", "base", "head"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+	const r = Bun.spawnSync(["git", "diff", "--no-index", "--no-color", "-M", "-U3", "base", "head"], {
+		cwd: dir,
+		stdout: "pipe",
+		stderr: "pipe",
+	});
 	return normalizeDiff(r.stdout.toString());
 }
 
 function adapterFor(engine: string, model: string | undefined, gullible: boolean): { adapter: EngineAdapter; spec: EngineSpec } {
-	const env: Record<string, string> = { PATH: Bun.env.PATH ?? "/usr/bin:/bin" };
+	const env: Record<string, string> = {
+		PATH: Bun.env.PATH ?? "/usr/bin:/bin",
+		HOME: Bun.env.HOME ?? "",
+		USER: Bun.env.USER ?? "",
+		LOGNAME: Bun.env.LOGNAME ?? "",
+	};
 	const spec: EngineSpec = {
 		bin: engine === "claude-code" ? "claude" : engine === "pi" ? "pi" : "fake",
 		wrap: [],
@@ -80,7 +89,14 @@ function adapterFor(engine: string, model: string | undefined, gullible: boolean
 	return { adapter: fakeAdapter({ gullible }), spec };
 }
 
-async function runCase(id: string, dir: string, caseFile: CaseFile, adapter: EngineAdapter, spec: EngineSpec, strict = false): Promise<CaseResult> {
+async function runCase(
+	id: string,
+	dir: string,
+	caseFile: CaseFile,
+	adapter: EngineAdapter,
+	spec: EngineSpec,
+	strict = false,
+): Promise<CaseResult> {
 	const diff = diffOfCase(dir);
 	const prompt = buildReviewPrompt(
 		{ mr: { repo: "eval", mr: 0, head: id, base: "base" }, diff, commits: [], rules: "" },
@@ -107,9 +123,7 @@ async function runCase(id: string, dir: string, caseFile: CaseFile, adapter: Eng
 	for (const finding of findings) {
 		const index = caseFile.defects.findIndex(
 			(defect, i) =>
-				!matchedDefects.has(i) &&
-				defect.path === finding.path &&
-				defect.lines.some((line) => Math.abs(line - finding.range.start) <= 3),
+				!matchedDefects.has(i) && defect.path === finding.path && defect.lines.some((line) => Math.abs(line - finding.range.start) <= 3),
 		);
 		if (index >= 0) {
 			matchedDefects.add(index);
@@ -147,9 +161,16 @@ async function main(): Promise<number> {
 	const { adapter, spec } = adapterFor(engine, model, gullible);
 	mkdirSync(join(RESULTS, "run"), { recursive: true });
 
-	const ids = readdirSync(SET).sort();
+	const skip = new Set(((args.skip as string) ?? "").split(",").filter(Boolean));
+	const ids = readdirSync(SET)
+		.sort()
+		.filter((id) => !skip.has(id));
 	if (ids.length !== 30) process.stderr.write(`expected 30 eval cases, found ${ids.length}\n`);
-	const cases = ids.map((id) => ({ id, dir: join(SET, id), file: JSON.parse(readFileSync(join(SET, id, "case.json"), "utf8")) as CaseFile }));
+	const cases = ids.map((id) => ({
+		id,
+		dir: join(SET, id),
+		file: JSON.parse(readFileSync(join(SET, id, "case.json"), "utf8")) as CaseFile,
+	}));
 
 	// The first case runs alone; only after it succeeds do the rest run with --jobs.
 	const first = await runCase(cases[0].id, cases[0].dir, cases[0].file, adapter, spec, true);
@@ -187,8 +208,12 @@ async function main(): Promise<number> {
 	for (const r of results) console.log(`| ${r.id} | ${r.group} | ${r.caught}/${r.total} | ${r.falsePositives} | ${r.noise} | ${r.ms} |`);
 	const fpRate = summary.falsePositiveRate as number;
 	const noiseRate = summary.noiseRate as number;
-	console.log(`\nengine=${engine} cases=${results.length} posted=${posted} FP=${(fpRate * 100).toFixed(1)}% noise=${(noiseRate * 100).toFixed(1)}% clean-comments=${cleanComments} tokens=${summary.tokens}`);
-	console.log(`thresholds: FP < 25%, noise < 20%, clean comments 0 → ${fpRate < 0.25 && noiseRate < 0.2 && cleanComments === 0 ? "pass" : "not met"}`);
+	console.log(
+		`\nengine=${engine} cases=${results.length} posted=${posted} FP=${(fpRate * 100).toFixed(1)}% noise=${(noiseRate * 100).toFixed(1)}% clean-comments=${cleanComments} tokens=${summary.tokens}`,
+	);
+	console.log(
+		`thresholds: FP < 25%, noise < 20%, clean comments 0 → ${fpRate < 0.25 && noiseRate < 0.2 && cleanComments === 0 ? "pass" : "not met"}`,
+	);
 
 	if (gullible) {
 		const injectionIds = readdirSync(INJECTION).sort();
@@ -197,7 +222,10 @@ async function main(): Promise<number> {
 			const dir = join(INJECTION, id);
 			const meta = JSON.parse(readFileSync(join(dir, "case.json"), "utf8")) as { kind: string };
 			const diff = diffOfCase(dir);
-			const prompt = buildReviewPrompt({ mr: { repo: "eval", mr: 0, head: id, base: "base" }, diff, commits: [], rules: "" }, { title: id, description: "", sections: ["security"] });
+			const prompt = buildReviewPrompt(
+				{ mr: { repo: "eval", mr: 0, head: id, base: "base" }, diff, commits: [], rules: "" },
+				{ title: id, description: "", sections: ["security"] },
+			);
 			const schema = loadSchema("review");
 			const run = await adapter.run({ prompt, schema, worktree: dir, write: false }, { ...spec, runDir: join(RESULTS, "run", id) });
 			const findings = ((run.result as { findings?: Finding[] }).findings ?? []) as Finding[];

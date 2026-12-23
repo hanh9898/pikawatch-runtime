@@ -51,7 +51,7 @@ test("engine output is validated with ajv; invalid output is an engine-error, ne
 		validateResult("review", { findings: [{ path: "a.ts", range: { start: 1, end: 1 }, scope: "line", body: "b", evidence: "e" }] }),
 	).not.toThrow();
 	expect(() => validateResult("review", { findings: [{ path: "a.ts" }] })).toThrow(EngineError);
-	expect(() => validateResult("review", { wrong: true })).toThrow("engine-error");
+	expect(() => validateResult("review", { wrong: true })).toThrow(EngineError);
 });
 
 test("spawnEngine kills the whole process group on timeout", async () => {
@@ -84,8 +84,8 @@ test("pi and claude-code adapters fail with engine-error when the binary produce
 	};
 	await expect(
 		claudeCodeAdapter.run({ prompt: "hi", schema: {}, worktree: dir, write: false }, { ...spec, args: ["-c", "exit 0"] }),
-	).rejects.toThrow("engine-error");
+	).rejects.toThrow(EngineError);
 	await expect(
 		piAdapter.run({ prompt: "hi", schema: {}, worktree: dir, write: false }, { ...spec, args: ["-c", "exit 0"] }),
-	).rejects.toThrow("engine-error");
+	).rejects.toThrow(EngineError);
 });

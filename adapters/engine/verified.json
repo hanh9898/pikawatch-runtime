@@ -1,3 +1,5 @@
 {
-  "engines": {}
+  "engines": {
+    "claude-code": ["2.1.352"]
+  }
 }

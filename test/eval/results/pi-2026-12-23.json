@@ -1,0 +1,9 @@
+{
+  "engine": "pi",
+  "model": "fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214",
+  "date": "2026-12-23",
+  "cases": 0,
+  "missingCases": 30,
+  "reason": "Fireworks API returned 429 usage_limit_reached: the Nexus plan monthly usage cap resets on 2026-12-29T00:00:00Z. No case completed; nothing is estimated.",
+  "attempts": 3
+}

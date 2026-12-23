@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { EngineAdapter, EngineRun, EngineSpec, EngineTask, EngineUsage } from "../types.ts";
-import { EngineError, preparePrompt, spawnEngine, validateResult } from "./run-engine.ts";
+import { EngineError, inlineFindingSchema, preparePrompt, spawnEngine, validateResult } from "./run-engine.ts";
 
 const PKG_ROOT = join(import.meta.dir, "..", "..");
 
@@ -45,8 +45,9 @@ export const piAdapter: EngineAdapter = {
 		mkdirSync(join(engineDir, "home"), { recursive: true });
 		mkdirSync(join(engineDir, "tmp"), { recursive: true });
 		const schemaFile = join(task.worktree, ".pikawatch-schema.json");
-		writeFileSync(schemaFile, JSON.stringify(task.schema));
-		const prepared = preparePrompt(task.prompt, task.prompt, spec.runDir);
+		writeFileSync(schemaFile, JSON.stringify(inlineFindingSchema(task.schema)));
+		const promptWithSubmit = `${task.prompt}\n\nCall the submit_result tool with the structured result when you are done.`;
+		const prepared = preparePrompt(promptWithSubmit, promptWithSubmit, spec.runDir);
 		const argv = [
 			...spec.wrap,
 			spec.bin,
@@ -121,7 +122,7 @@ export const piAdapter: EngineAdapter = {
 				// not plain JSON
 			}
 		}
-		if (!sawResult) throw new EngineError(`engine-error: pi produced no submit_result (exit ${r.code})`);
+		if (!sawResult) throw new EngineError(`pi produced no submit_result (exit ${r.code})`);
 		validateResult(task.schema, result);
 		return { result, session, usage, argv, ms: r.ms };
 	},
