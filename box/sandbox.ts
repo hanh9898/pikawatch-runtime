@@ -88,7 +88,6 @@ export function bwrapWrap(options: SandboxOptions): string[] {
 		"--unshare-all",
 		"--die-with-parent",
 		"--new-session",
-		"--clearenv",
 		"--proc",
 		"/proc",
 		"--dev",
@@ -111,6 +110,9 @@ export function bwrapWrap(options: SandboxOptions): string[] {
 	if (options.writeWorktree) args.push("--bind", real(options.writeWorktree), "/write");
 	if (options.proxySocket) {
 		args.push("--bind", options.proxySocket, "/pikawatch-proxy.sock");
+	}
+	for (const path of [...engineReadPaths(options.engineName), ...(options.readPaths ?? [])].map(real)) {
+		if (existsSync(path)) args.push("--ro-bind", path, path);
 	}
 	args.push("--chdir", "/worktree", "--setenv", "HOME", join(options.runDir, "engine", "home"));
 	return args;
