@@ -1,0 +1,2 @@
+[test]
+pathIgnorePatterns = ["test/eval/set/**", "test/fixtures/**"]

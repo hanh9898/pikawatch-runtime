@@ -59,7 +59,10 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${BASE_SHA:+--base "$BASE_SHA"}
+          if [ -z "${PR_BODY:-}" ]; then unset PR_BODY; fi
+          base_arg=""
+          if [ -n "${BASE_SHA:-}" ]; then base_arg="--base ${BASE_SHA}"; fi
+          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${base_arg}
           python3 -I "${RUNNER_TEMP}/check_docs.py" --root . --config "${RUNNER_TEMP}/swarm.json"
 
   ci-macos:
@@ -103,5 +106,8 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${BASE_SHA:+--base "$BASE_SHA"}
+          if [ -z "${PR_BODY:-}" ]; then unset PR_BODY; fi
+          base_arg=""
+          if [ -n "${BASE_SHA:-}" ]; then base_arg="--base ${BASE_SHA}"; fi
+          python3 -I "${RUNNER_TEMP}/check_code.py" --root . ${base_arg}
           python3 -I "${RUNNER_TEMP}/check_docs.py" --root . --config "${RUNNER_TEMP}/swarm.json"
